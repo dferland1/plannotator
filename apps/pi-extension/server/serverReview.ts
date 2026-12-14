@@ -35,7 +35,7 @@ import { createPiRefCards, handleRefCards, type RefRunner } from "./ref-cards.ts
 import { createRequestHostGuard } from "./request-host-guard.ts";
 import { refuseCrossOriginWrite } from "./request-origin-guard.ts";
 import { createReviewDraftSession, localGitDraftTargetKey, localReviewDraftKeys, prDraftTargetKey, type ReviewDraftKeys } from "../generated/review-draft.ts";
-import { agentSwitchConfigToSave, agentToolSaveFailed, cookieHostConfigWrite, loadConfig, saveConfig, saveFirstRunSeen, detectGitUser, getServerConfig, parseDisplayOptionsConfig, parsePackageChangesConfig, parseReviewAnalysisConfig, resolveAIEnabled, resolvePackageLookup, resolveSharingEnabled, resolveClaudeSandbox, resolveCursorSandbox, resolveFeedbackHistory, resolveGuideHistory, resolveGuideShareUrl, resolveGitRemoteCheck, resolveReviewProgress } from "../generated/config.ts";
+import { agentSwitchConfigToSave, agentToolSaveFailed, cookieHostConfigWrite, loadConfig, resolveSessionTailscale, saveConfig, saveFirstRunSeen, detectGitUser, getServerConfig, parseDisplayOptionsConfig, parsePackageChangesConfig, parseReviewAnalysisConfig, resolveAIEnabled, resolvePackageLookup, resolveSharingEnabled, resolveClaudeSandbox, resolveCursorSandbox, resolveFeedbackHistory, resolveGuideHistory, resolveGuideShareUrl, resolveGitRemoteCheck, resolveReviewProgress } from "../generated/config.ts";
 import { currentPiHost } from "../pi-host.ts";
 import { appendFeedbackRecord, countChangedFiles, deriveFeedbackProject, type FeedbackDecision, type FeedbackReviewTarget } from "../generated/feedback-archive.ts";
 import { isFaviconStyle, type FaviconStyle } from "../generated/favicon.ts";
@@ -187,6 +187,7 @@ import { createPiAIRuntime, handlePiAIRequest } from "./ai-runtime.ts";
 import type { SessionBridge } from "../generated/ai/session-bridge.ts";
 
 import { buildAdvertisedUrl, isRemoteSession, listenOnPort } from "./network.ts";
+import { publishOverTailnet, type TailnetSession } from "./tailnet.ts";
 import { getAvailableOpenInApps, handleOpenInRequest } from "./open-in-apps.ts";
 import {
 	fetchPR,
@@ -325,6 +326,8 @@ export interface ReviewServerResult {
 	/** The URL the reader opens: `url`, with `?guide=<id>` when `guide` was given. */
 	readerUrl: string;
 	isRemote: boolean;
+	/** Published over the tailnet: the URL is for another device, so no browser opens here. */
+	published: boolean;
 	waitForDecision: () => Promise<{
 		approved: boolean;
 		feedback: string;
@@ -466,6 +469,17 @@ export async function startReviewServer(options: {
 	onCleanup?: () => void | Promise<void>;
 	/** Called when server starts with the URL, remote status, and port */
 	onReady?: (url: string, isRemote: boolean, port: number) => void;
+	/**
+	 * Publish the session over the tailnet with `tailscale serve` (the server stays on
+	 * loopback). Unset: PLANNOTATOR_TAILSCALE or config.json `tailscale` decide.
+	 * Only the Tailscale account that owns this computer may open it.
+	 */
+	tailnet?: boolean;
+	/**
+	 * Annotations to show when the review opens (the external-annotation shape: `source`, `scope`, `text`, ...).
+	 * An outside reviewer's findings, for example. A rejected set is logged and the review opens without it.
+	 */
+	seedAnnotations?: unknown[];
 	/**
 	 * Whether a Pi session can still receive this review's decision
 	 * (packages/shared/review-agent-gone.ts, mirrors packages/server/review.ts).
@@ -2281,11 +2295,14 @@ export async function startReviewServer(options: {
 
 	const app = openPackedApp(options.htmlContent, { page: (html) => customThemesPage(html) });
 	const requestHostGuard = createRequestHostGuard();
+	let tailnet: TailnetSession | null = null;
 	// The launch switch's reader (generated/launch-switch.ts): in the background, never awaited.
 	piLaunchSwitch().start();
 	const server = createServer(async (req, res) => {
 		// Host allowlist first, before any route (request-host-guard.ts).
 		if (requestHostGuard.refuse(req, res)) return;
+		// Published over the tailnet: only this computer's owner (tailnet.ts).
+		if (tailnet?.refuse(req, res)) return;
 		// Then no write from another site, before any route (request-origin-guard.ts).
 		if (refuseCrossOriginWrite(req, res)) return;
 		const url = requestUrl(req);
@@ -4383,8 +4400,24 @@ export async function startReviewServer(options: {
 	if (isRemoteSession()) prewarmAppHtml(app.page(), likelyAppHtmlEncoding(false));
 	serverUrl = buildAdvertisedUrl(port);
 	agentApiUrl = `http://127.0.0.1:${port}`;
+	if (options.tailnet ?? resolveSessionTailscale(loadConfig()).on) {
+		try {
+			tailnet = publishOverTailnet(port);
+		} catch (error) {
+			// Never leave a loopback server running that nobody can reach.
+			server.close();
+			server.closeAllConnections?.();
+			throw new Error(`Could not publish the review over the tailnet: ${error instanceof Error ? error.message : String(error)}`);
+		}
+		requestHostGuard.allowServedHostname(tailnet.hostname);
+		serverUrl = tailnet.url;
+	}
 	const exitHandler = () => agentJobs.killAll();
 	process.once("exit", exitHandler);
+	if (options.seedAnnotations && options.seedAnnotations.length > 0) {
+		const seeded = externalAnnotations.addAnnotations({ annotations: options.seedAnnotations });
+		if ("error" in seeded) console.error(`[plannotator] seed annotations rejected: ${seeded.error}`);
+	}
 
 	// The reader's URL (with `?guide=` when asked); `url` stays bare.
 	const readerUrl = reviewReaderUrl(serverUrl, options.guide);
@@ -4398,12 +4431,14 @@ export async function startReviewServer(options: {
 		url: serverUrl,
 		readerUrl,
 		isRemote,
+		published: tailnet !== null,
 		waitForDecision: () => decisionPromise,
 		hostControl,
 		stop: () => {
 			// try/finally: a throwing dispose must never leave the listener bound.
 			try {
 				process.removeListener("exit", exitHandler);
+				tailnet?.stop();
 				agentJobs.killAll();
 				callFlowService.cancelAll();
 				aiRuntime?.dispose();

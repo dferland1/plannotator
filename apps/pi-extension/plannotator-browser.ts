@@ -132,6 +132,13 @@ export type AnnotateDecision = {
 type CodeReviewOptions = {
 	/** "Ask this session": the bridge to the Pi session that opened this review. */
 	sessionBridge?: SessionBridge;
+	/**
+	 * Publish the review over the tailnet (`tailscale serve`, owner only) and open no browser here.
+	 * Unset: PLANNOTATOR_TAILSCALE or config.json `tailscale` decide.
+	 */
+	tailnet?: boolean;
+	/** Findings to show when the review opens (see startReviewServer `seedAnnotations`). */
+	seedAnnotations?: unknown[];
 	cwd?: string;
 	includeReviewDirectory?: boolean;
 	defaultBranch?: string;
@@ -293,8 +300,13 @@ async function openBrowserForServer(
 	serverUrl: string,
 	ctx: ExtensionContext,
 	announcedInTurn = false,
-	presentation: { kind?: PresentationKind; isStopped?: () => boolean } = {},
+	presentation: { kind?: PresentationKind; isStopped?: () => boolean; published?: boolean } = {},
 ): Promise<void> {
+	// Published over the tailnet: the URL is for another device, so nothing opens here.
+	if (presentation.published) {
+		if (!announcedInTurn) ctx.ui.notify(`Plannotator session ready: ${serverUrl} (open it on your device)`, "info");
+		return;
+	}
 	// An external presenter (a terminal host's browser pane, generated/presenter.ts)
 	// goes first when one is configured; the session's stop dismisses it. One
 	// that fails or times out falls back to the browser below, quietly.
@@ -390,7 +402,7 @@ export function startBrowserDecisionSession<T>(
 	ctx: ExtensionContext,
 	waitForResult: () => Promise<T>,
 	signal?: AbortSignal,
-	options: { announcedInTurn?: boolean; kind?: PresentationKind } = {},
+	options: { announcedInTurn?: boolean; kind?: PresentationKind; published?: boolean } = {},
 ): BrowserDecisionSession<T> {
 	let stopped = false;
 	let stopReject: ((err: Error) => void) | undefined;
@@ -419,6 +431,7 @@ export function startBrowserDecisionSession<T>(
 		void openBrowserForServer(server.url, ctx, options.announcedInTurn === true, {
 			kind: options.kind,
 			isStopped: () => stopped,
+			published: options.published,
 		}).catch((err: unknown) => {
 			console.error(
 				`Plannotator: could not announce the browser URL ${server.url} (${err instanceof Error ? err.message : String(err)})`,
@@ -923,12 +936,15 @@ async function createCodeReviewBrowserSession(
 		pasteApiUrl: process.env.PLANNOTATOR_PASTE_URL || undefined,
 		onCleanup: worktreeCleanup,
 		guide: options.guide,
+		tailnet: options.tailnet,
+		seedAnnotations: options.seedAnnotations,
 	}));
 
 	// The browser and the agent get the reader's URL (`?guide=` when asked).
 	return startBrowserDecisionSession({ url: server.readerUrl, stop: server.stop, hostControl: server.hostControl }, ctx, server.waitForDecision, undefined, {
 		announcedInTurn: options.announcedInTurn,
 		kind: "review",
+		published: server.published,
 	});
 }
 

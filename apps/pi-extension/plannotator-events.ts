@@ -191,6 +191,13 @@ export interface PlannotatorCodeReviewPayload {
 	patchFile?: string;
 	/** Saved guide id the review page opens on (`?guide=`), as the tool's `--guide` does. */
 	guide?: string;
+	/**
+	 * Publish the review over the tailnet with `tailscale serve` (owner only) and open no browser on
+	 * this machine. Unset: PLANNOTATOR_TAILSCALE or config.json `tailscale` decide.
+	 */
+	tailnet?: boolean;
+	/** Findings shown when the review opens: the external-annotation shape (`source`, `scope`, `text`, ...). */
+	annotations?: unknown[];
 }
 
 export interface PlannotatorCodeReviewResult {
@@ -550,6 +557,8 @@ export function registerPlannotatorEventListeners(
 						prUrl: request.payload?.prUrl,
 						patchFile: request.payload?.patchFile,
 						guide: request.payload?.guide,
+						tailnet: request.payload?.tailnet,
+						seedAnnotations: Array.isArray(request.payload?.annotations) ? request.payload.annotations : undefined,
 					});
 					const result = await awaitAnnounced(ctx, "code-review", request.requestId, session);
 					answer({ status: "handled", result });

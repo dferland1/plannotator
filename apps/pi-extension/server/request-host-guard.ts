@@ -5,7 +5,7 @@
  * review, annotate) builds one guard at start, refuses a disallowed Host
  * before any route, and guards WebSocket upgrades too (the annotate agent
  * terminal attaches its own `upgrade` listener, which never sees a refused
- * request). Pi has no `--tailscale`, so there are no served hostnames here.
+ * request). A review published over the tailnet (tailnet.ts) adds its served name.
  */
 
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
@@ -63,6 +63,11 @@ export interface PiRequestHostGuard {
 	refuse(req: IncomingMessage, res: ServerResponse): boolean;
 	/** Refuse disallowed WebSocket upgrades on `server` (call before it listens). */
 	attach(server: Server): void;
+	/**
+	 * Accept a Host the session is published under (the MagicDNS name
+	 * `tailscale serve` forwards). Local and remote sessions alike.
+	 */
+	allowServedHostname(hostname: string): void;
 }
 
 /** Build the guard for one server. Env and config are read once, here. */
@@ -74,16 +79,20 @@ export function createRequestHostGuard(): PiRequestHostGuard {
 	// Remote-mode names are resolved on the first request that needs them, so
 	// loopback and IP-literal requests never read config or ask Tailscale.
 	let remoteHosts: string[] | null = null;
+	const served = new Set<string>();
 	const allows = (req: IncomingMessage): boolean => {
 		const host = hostHeader(req);
-		const policy: RequestHostPolicy = { remote, allowed, portHostPatterns };
+		const policy: RequestHostPolicy = { remote, allowed, portHostPatterns, extraHosts: [...served] };
 		if (isAllowedRequestHost(host, policy)) return true;
 		if (!remote) return false;
 		remoteHosts ??= remoteExtraHosts();
-		return isAllowedRequestHost(host, { ...policy, extraHosts: remoteHosts });
+		return isAllowedRequestHost(host, { ...policy, extraHosts: [...served, ...remoteHosts] });
 	};
 
 	return {
+		allowServedHostname(hostname) {
+			if (hostname) served.add(hostname.toLowerCase());
+		},
 		attach(server) {
 			// node:http hands an upgrade to EVERY `upgrade` listener, so a
 			// prepended listener cannot stop the others. Intercept the event.

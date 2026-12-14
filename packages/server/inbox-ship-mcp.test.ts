@@ -19,8 +19,7 @@ import { shipSessionEnded, shipShipper, type InboxShipAgentDeps } from "./inbox-
 import { createInboxShipStore } from "./inbox-ship-store";
 import { createInboxShipWatch } from "./inbox-ship-watch";
 import { inboxAgentTool } from "@plannotator/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool } from "../../apps/hook/hooks/mod/inbox-contract";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 
 const KEY = "github.com/harbor/fern-api#614";
 const SHIPPER: Extract<InboxAuthor, { kind: "agent" }> = { kind: "agent", host: "claude-code", session: "ses_ship", name: "Claude Code" };
@@ -171,7 +170,7 @@ describe("thread_pulls ship in the schema every agent carries", () => {
     const pulls = INBOX_DEFAULT_TOOLS.find((tool) => tool.name === "thread_pulls")!;
     const bundled = (pulls.inputSchema as { properties: Record<string, unknown> }).properties.ship;
     expect(descriptionsIn(bundled)).toEqual([]);
-    for (const tool of [inboxAgentTool(INBOX_DEFAULT_TOOLS)!, modAgentTool(INBOX_DEFAULT_TOOLS)!]) {
+    for (const tool of [inboxAgentTool(INBOX_DEFAULT_TOOLS)!]) {
       const ship = (tool.inputSchema as { properties: Record<string, Record<string, unknown>> }).properties.ship!;
       // Only the tag every field of the flattened tool gets, naming the action that takes it.
       expect(ship.description).toBe("(thread_pulls)");

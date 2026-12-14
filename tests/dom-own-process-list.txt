@@ -1,0 +1,13 @@
+# DOM-gated test files that run in their own process with DOM_TESTS=1 and no --isolate.
+# They render against the real @pierre/diffs (or need a stable timer), which --isolate breaks.
+# Run: DOM_TESTS=1 bun test <file>   (or: bun run test:sandbox <file>)
+packages/review-editor/components/AllFilesCodeView.inlineAnnotation.test.tsx
+packages/review-editor/components/DiffViewer.binaryNotice.test.tsx
+packages/review-editor/components/DiffViewer.blankContextRows.test.tsx
+packages/review-editor/components/DiffViewer.changeNavigation.test.tsx
+packages/review-editor/components/DiffViewer.fullContentSwap.test.tsx
+packages/review-editor/components/DiffViewer.headerControls.test.tsx
+packages/review-editor/components/DiffViewer.imagePreview.test.tsx
+packages/review-editor/components/DiffViewer.markdownPreview.test.tsx
+packages/review-editor/components/DiffViewer.oversizedStub.test.tsx
+packages/ui/hooks/useFileBrowser.test.tsx

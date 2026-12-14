@@ -21,13 +21,10 @@ const repoRoot = resolve(import.meta.dir, "..");
 /** Code that runs inside a Plannotator process (the same trees as tests/child-env-guard.test.ts). */
 const PRODUCTION_TREES = [
   "apps/hook/server",
-  "apps/hook/hooks",
   "packages/server",
   "packages/shared",
   "packages/ai",
   "packages/t3-code",
-  "apps/opencode-plugin",
-  "apps/amp-plugin",
   "apps/pi-extension",
 ];
 

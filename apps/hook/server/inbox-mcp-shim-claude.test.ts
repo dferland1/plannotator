@@ -11,7 +11,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { INBOX_AGENT_NAME, INBOX_HOST } from "../hooks/mod/inbox";
+const INBOX_HOST = "claude-code";
+const INBOX_AGENT_NAME = "Claude Code";
 import { inboxClaudeMcpSessionFromEnv, inboxHostSessionFromEnv, runInboxMcpShim } from "./inbox-mcp-shim";
 
 const SESSION = "3f2b8c1e-7a4d-4e9b-9c2a-5d6e7f8a9b0c";

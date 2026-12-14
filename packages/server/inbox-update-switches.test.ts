@@ -11,7 +11,6 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig, resolveAutoReload } from "@plannotator/shared/config";
-import { resolveAutoReloadEnabled } from "../../apps/hook/hooks/mod/enabled";
 import { saveUpdateSwitches, updateSwitchesState } from "./inbox-update-switches";
 
 const KEYS = ["PLANNOTATOR_DATA_DIR", "PLANNOTATOR_AUTO_RELOAD"] as const;
@@ -33,24 +32,21 @@ afterEach(() => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-/** What a session started now reads: Pi, and the Claude Code mod from the file itself. */
-const sessionsRead = () => {
-  const text = readFileSync(join(dataDir, "config.json"), "utf8");
-  return { pi: resolveAutoReload(loadConfig(), {}), claudeCode: resolveAutoReloadEnabled(undefined, text) };
-};
+/** What a session started now reads. */
+const sessionsRead = () => ({ pi: resolveAutoReload(loadConfig(), {}) });
 
 describe("Settings → About: reload sessions after an update", () => {
-  test("on by default; off reaches config.json and both runtimes; on restores it", () => {
+  test("on by default; off reaches config.json and the runtime; on restores it", () => {
     expect(updateSwitchesState().auto_reload).toEqual({ on: true });
 
     const off = saveUpdateSwitches({ auto_reload: false });
     expect(off.auto_reload).toEqual({ on: false });
     expect(JSON.parse(readFileSync(join(dataDir, "config.json"), "utf8")).autoReload).toBe(false);
-    expect(sessionsRead()).toEqual({ pi: false, claudeCode: false });
+    expect(sessionsRead()).toEqual({ pi: false });
 
     const on = saveUpdateSwitches({ auto_reload: true });
     expect(on.auto_reload).toEqual({ on: true });
-    expect(sessionsRead()).toEqual({ pi: true, claudeCode: true });
+    expect(sessionsRead()).toEqual({ pi: true });
   });
 
   test("leaves the other update switches as they were", () => {

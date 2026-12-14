@@ -27,7 +27,6 @@ import {
   parseInboxBridgeCommands,
   type InboxReplyCommand,
 } from "@plannotator/shared/inbox/connection";
-import * as modContract from "../../apps/hook/hooks/mod/inbox-contract";
 import { INBOX_ASKER_RESTART_GRACE_MS } from "./inbox-sessions";
 import { startInboxServer, type InboxServer } from "./inbox";
 
@@ -537,9 +536,7 @@ describe("the mod's copy of the contract", () => {
     ] as const;
     for (const { type, subject } of commands) {
       const command = { type, subject, id: "msg_1", thread_id: "msg_2", body: "b" };
-      expect(modContract.inboxWakeText(command)).toBe(inboxWakeText(command));
-      expect(modContract.inboxSentNowFollowUpText(command)).toBe(inboxSentNowFollowUpText(command));
     }
-    expect(modContract.inboxWakeText({ type: "reply", subject: null, id: "msg_1", body: "b" }).split("\n")[0]).toBe("Plannotator Inbox: a reply (msg_1)");
+    expect(inboxWakeText({ type: "reply", subject: null, id: "msg_1", body: "b" }).split("\n")[0]).toBe("Plannotator Inbox: a reply (msg_1)");
   });
 });

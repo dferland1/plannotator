@@ -12,7 +12,6 @@ import type { InboxMessage } from "@plannotator/core/inbox-types";
 import { INBOX_BRIDGE_POLL_PATH, inboxWakeText, parseInboxBridgeCommands } from "@plannotator/shared/inbox/connection";
 import { inboxViewingLine } from "@plannotator/shared/inbox/uploads";
 import { GHOST_WORDS } from "@plannotator/shared/inbox/ghost-thread";
-import { inboxWakeText as modWakeText } from "../../apps/hook/hooks/mod/inbox-contract";
 import { codexQueueMessage } from "./inbox-codex-wake";
 import { agentMessageLine, messageLineText } from "./inbox-mcp-read";
 import { startInboxServer, type InboxServer } from "./inbox";
@@ -94,7 +93,7 @@ test("the viewing line in the wake: after the words, under the details line, bef
     "",
     "[for context: read_thread (opt: set limit) or search · help: plannotator inbox --help]",
   ];
-  for (const wake of [inboxWakeText(command!), modWakeText(command!), codexQueueMessage(command!)]) {
+  for (const wake of [inboxWakeText(command!), codexQueueMessage(command!)]) {
     expect(wake.split("\n").slice(2)).toEqual(expected);
   }
   // The same words with the still-open sentence kept for an older connection, the viewing line after it.
@@ -119,7 +118,7 @@ test("the agent reads one line naming the file on every route; the body stays th
   // thread two agents, so the person's first message to the owner names their ghost thread after them (ghost-thread.ts).
   const [command] = await poll(server, "ses-a", project);
   expect(command!.body).toBe(`${WORDS}\n\n${line}\n\n${GHOST_WORDS.hint(sent.thread_id)}`);
-  for (const wake of [inboxWakeText(command!), modWakeText(command!), codexQueueMessage(command!)]) expect(count(wake, line)).toBe(1);
+  for (const wake of [inboxWakeText(command!), codexQueueMessage(command!)]) expect(count(wake, line)).toBe(1);
   // The tagged route.
   const [tagged] = await poll(server, "ses-b", project, "pi");
   expect(tagged!.tagged).toBeTruthy();

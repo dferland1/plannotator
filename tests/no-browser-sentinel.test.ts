@@ -109,7 +109,7 @@ describe("PLANNOTATOR_BROWSER in tests and scripts", () => {
 
   test("finds the files it guards", () => {
     // Sentinels: if the walk stops reaching these, the scan proves nothing.
-    for (const known of ["tests/helpers/inbox-world.ts", "tests/e2e/inbox-order.spec.ts", "tests/e2e/playwright.config.ts", "apps/hook/server/annotate-cli.test.ts", "scripts/dast/target.ts", "tests/manual/local/test-sessions.sh", ".github/workflows/test.yml", "package.json"]) {
+    for (const known of ["tests/helpers/inbox-world.ts", "tests/e2e/inbox-order.spec.ts", "tests/e2e/playwright.config.ts", "apps/hook/server/annotate-cli.test.ts", "tests/manual/local/test-sessions.sh", "package.json"]) {
       expect(files).toContain(known);
     }
   });

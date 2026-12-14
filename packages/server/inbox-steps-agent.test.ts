@@ -33,8 +33,7 @@ import {
   parseInboxBridgeCommands,
   parseInboxToolList,
 } from "@plannotator/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool } from "../../apps/hook/hooks/mod/inbox-contract";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 import { startInboxServer, type InboxServer } from "./inbox";
 import { INBOX_MCP_INSTRUCTIONS } from "./inbox-mcp";
 
@@ -122,7 +121,6 @@ async function world(config: Record<string, unknown> = {}) {
 function hostTexts(served: ReturnType<typeof parseInboxToolList>) {
   return Object.fromEntries(
     Object.entries({
-      "claude-code (mod)": modAgentTool(served),
       "pi, opencode 2, dsh": inboxAgentTool(served),
       "opencode 1 (no wake)": inboxAgentTool(served, { wakes: false }),
     }).map(([host, tool]) => [host, JSON.stringify({ description: tool!.description, schema: tool!.inputSchema })]),
@@ -222,7 +220,7 @@ describe("the action and the field", () => {
     const served = await w.tools();
     expect(served.map((tool) => tool.name)).toContain("steps");
     expect(`steps: ${served.find((tool) => tool.name === "steps")!.description}`).toBe(APPROVED);
-    for (const tool of [inboxAgentTool(served)!, modAgentTool(served)!]) {
+    for (const tool of [inboxAgentTool(served)!]) {
       expect(tool.description.split("\n")).toContain(`- ${ACTION_LINE}`);
       const field = (tool.inputSchema.properties as Record<string, { description: string }>).steps!.description;
       expect(field).toBe(`(send_message, steps) ${APPROVED} No thread yet: send it with the send_message that starts one.`);
@@ -360,7 +358,7 @@ describe("the action and the field", () => {
       const served = await w.tools();
       expect(served.some((tool) => tool.name === "card")).toBe(board);
       expect(served.some((tool) => tool.name === "steps")).toBe(true);
-      for (const tool of [inboxAgentTool(served)!, modAgentTool(served)!]) {
+      for (const tool of [inboxAgentTool(served)!]) {
         expect(tool.description.length).toBeLessThan(2_048);
         expect(tool.description).toEndWith("Every field and question syntax: `plannotator inbox --help`.");
       }

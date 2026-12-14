@@ -313,7 +313,7 @@ describe("in the report", () => {
     // Same bytes as the version-3 builder over the same facts, and the same shape as the version-3 fixture.
     const whole = inboxUsageFacts(DAY, factsDeps(w));
     expect(JSON.stringify(sent)).toBe(JSON.stringify(buildUsageReport(DAY, ["inbox"], new Map(), whole, 3)));
-    const fixture = JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "apps", "telemetry", "test", "fixtures", "usage-report-v3.json"), "utf-8"));
+    const fixture = JSON.parse(readFileSync(join(import.meta.dir, "..", "core", "test-fixtures", "usage-report-v3.json"), "utf-8"));
     const shape = (o: any): unknown => (typeof o === "object" && o !== null ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, shape(o[k])])) : typeof o);
     expect(shape(sent.inbox)).toEqual(shape(fixture.inbox));
     // Half-worked facts are never sent: one missing one is the same as all missing.

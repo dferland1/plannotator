@@ -12,7 +12,6 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { assistantRelayFenceEnd, assistantRelayFenceStart, assistantRelayFenceTag } from "@plannotator/core/inbox-cloud";
 import { INBOX_BRIDGE_POLL_PATH, inboxWakeText } from "@plannotator/shared/inbox/connection";
 import { assistantRelayNotice } from "@plannotator/shared/inbox/coordinator-words";
-import { inboxWakeText as modWakeText } from "../../apps/hook/hooks/mod/inbox-contract";
 import { NO_BROWSER } from "../../tests/helpers/no-browser";
 import { startInboxServer, type InboxServer } from "./inbox";
 
@@ -64,7 +63,7 @@ test("an owner's poll is handed the passed-on note as a coordinator's tell: the 
   for (const fields of [{ tags: true, steer_polls: true }, {}]) {
     const command = (await w.poll(fields)).find((c) => c.id === note.id)!;
     expect(command).toMatchObject({ moved: true, notice });
-    for (const text of [inboxWakeText(command as never), modWakeText(command as never)]) {
+    for (const text of [inboxWakeText(command as never)]) {
       expect(text.split("\n")[1]).toBe(notice);
       expect(text).toContain(`${assistantRelayFenceStart(tag)}\n> Use Retry-After.\n${assistantRelayFenceEnd(tag)}`);
       expect(text).not.toContain("it is their answer to you");

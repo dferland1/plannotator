@@ -122,7 +122,7 @@ describe("the refusals", () => {
     for (const flag of ["--config=tests/e2e/inbox-thread-parity.config.ts", "-c=x", "--config", "-c"]) expect(refused([plainFile, "--", flag])).toContain("config");
   });
 
-  test("a file that needs happy-dom but is in neither the DOM list nor a workflow DOM step", () => {
+  test("a file that needs happy-dom but is in neither DOM list", () => {
     const dir = join(REPO_ROOT, ".local");
     mkdirSync(dir, { recursive: true });
     const file = join(dir, `test-sandbox-unlisted-${process.pid}.test.tsx`);
@@ -155,7 +155,7 @@ describe("the routing", () => {
     expect(runs.map((r) => r.env.DOM_TESTS as string | undefined)).toEqual([undefined, "1", undefined]);
   });
 
-  test("a DOM-gated file CI runs in its own process gets DOM_TESTS=1 without --isolate", () => {
+  test("a DOM-gated file on the own-process list gets DOM_TESTS=1 without --isolate", () => {
     const [run] = planRuns({ files: ["packages/ui/hooks/useFileBrowser.test.tsx"], passthrough: [] }, {}, { bun: "BUN", playwright: "PW" });
     expect(run!.argv).toEqual(["BUN", "test", "./packages/ui/hooks/useFileBrowser.test.tsx"]);
     expect(run!.env.DOM_TESTS).toBe("1");

@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { parseQuestionBlock, type ParsedQuestion } from "@plannotator/core/question-block";
 import { INBOX_CHANGE_RULE } from "@plannotator/shared/inbox/connection";
-import { INBOX_CHANGE_RULE as MOD_INBOX_CHANGE_RULE } from "../hooks/mod/inbox-contract";
 import { createAgentEnvironmentFor } from "../../../packages/server/inbox-agents";
 import { diffQuestionChange } from "@plannotator/ui/utils/questionChangeDiff";
 import { INBOX_BEFORE_AFTER_EXAMPLE, formatInboxHelp } from "./inbox-help";
@@ -118,10 +117,9 @@ describe("reaching the topic", () => {
     }
   });
 
-  test("the rule (both copies) ends by naming a topic the CLI answers, and the main help lists it", () => {
+  test("the rule ends by naming a topic the CLI answers, and the main help lists it", () => {
     const command = `plannotator inbox --help ${INBOX_HELP_BEFORE_AFTER_TOPIC}`;
     expect(INBOX_CHANGE_RULE).toEndWith(`\`${command}\`.`);
-    expect(MOD_INBOX_CHANGE_RULE).toBe(INBOX_CHANGE_RULE);
     expect(INBOX_HELP_TOPICS[INBOX_HELP_BEFORE_AFTER_TOPIC]).toBe(INBOX_BEFORE_AFTER_HELP);
     // A made-up home that is never created: the help only names paths in it.
     const home = join(tmpdir(), "plannotator-help-topic-test-home");

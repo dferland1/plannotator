@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..");
-const FILES = ["apps/skills/claude/plannotator-inbox/SKILL.md", "apps/opencode-plugin/commands/plannotator-inbox.md", "apps/skills/core/plannotator-inbox/SKILL.md"];
+const FILES = ["apps/skills/claude/plannotator-inbox/SKILL.md", "apps/skills/core/plannotator-inbox/SKILL.md"];
 const WORDS = ["off; echo x", "$(echo x)", "`echo x`", "'; echo x; '", "off then tidy notes.md", ""];
 
 describe.skipIf(process.platform === "win32")("/plannotator-inbox never pastes the person's words into a shell line", () => {

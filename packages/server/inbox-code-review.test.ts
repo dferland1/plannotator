@@ -29,7 +29,6 @@ import { inboxSkillCatalog } from "./inbox-skills";
 import { startInboxServer, type InboxServer } from "./inbox";
 import type { TailscaleRunner } from "@plannotator/shared/tailscale";
 import { inboxAgentTool, parseInboxToolList } from "@plannotator/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool } from "../../apps/hook/hooks/mod/inbox-contract";
 
 const roots: string[] = [];
 const servers: InboxServer[] = [];
@@ -396,7 +395,7 @@ describe("what an agent's tool carries", () => {
     await w.setCodeReview(true);
     const served = parseInboxToolList(await rawList(w.base));
     expect(served.map((tool) => tool.name)).toEqual(expect.arrayContaining(["card", "steps", ...(process.platform === "win32" ? [] : ["routine"])]));
-    for (const build of [inboxAgentTool, modAgentTool]) {
+    for (const build of [inboxAgentTool]) {
       const tool = build(served)!;
       expect(tool.description.length).toBeLessThan(2_048);
       expect(tool.description).toBe(build(before)!.description);

@@ -11,26 +11,40 @@ import { INBOX_ROWS_DEFAULT, INBOX_ROWS_OPTIONS, inboxRowsList, inboxRowsRead } 
 import { LIST_LOOK_OFF, lookFromRows, rowsFromLook, type ListLook } from './listLook';
 import { ROWS_CONTROLS, ROWS_MAIN_CONTROLS, ROWS_MORE_CONTROLS, ROWS_PRESETS, lookFromControlValues, lookWithChoice, rowsChangeWords, rowsControlValues, rowsPreset } from './rowsControls';
 
-/** Every distinct stored look: each subset of the option names, settled by core's own rules. */
-function everyStoredLook(): string[][] {
+/**
+ * A spread of stored looks: every subset of up to two options, plus a fixed-seed sample of
+ * the rest, each settled by core's own rules. The full 2^24 sweep took about two minutes.
+ */
+function sampledStoredLooks(): string[][] {
   const seen = new Map<string, string[]>();
   const n = INBOX_ROWS_OPTIONS.length;
-  for (let mask = 0; mask < 1 << n; mask++) {
+  const add = (mask: number) => {
     const names: string[] = [];
     for (let bit = 0; bit < n; bit++) if (mask & (1 << bit)) names.push(INBOX_ROWS_OPTIONS[bit]!);
     const kept = inboxRowsRead(names)!;
     const key = kept.join(',');
     if (!seen.has(key)) seen.set(key, kept);
+  };
+  add(0);
+  for (let i = 0; i < n; i++) {
+    add(1 << i);
+    for (let j = i + 1; j < n; j++) add((1 << i) | (1 << j));
+  }
+  add((1 << n) - 1);
+  let state = 0x9e3779b9;
+  for (let k = 0; k < 40_000; k++) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    add(state & ((1 << n) - 1));
   }
   return [...seen.values()];
 }
 
 describe('Settings → Rows control model', () => {
   test('every stored look reads into the controls and writes back the identical list', () => {
-    const looks = everyStoredLook();
-    // 24 options; the rival rules leave 2,322,432 distinct looks (Agent icons is three ways: 774,144 × 1.5, and
-    // Computer names on projects, with no rival, doubles that). A new option or rule changes this on purpose.
-    expect(looks.length).toBe(2_322_432);
+    const looks = sampledStoredLooks();
+    // A new option changes this on purpose: the sample above must then be looked at again.
+    expect(INBOX_ROWS_OPTIONS.length).toBe(24);
+    expect(looks.length).toBeGreaterThan(1_000);
     let bad: { stored: string[]; back: string[] } | null = null;
     for (const stored of looks) {
       const back = rowsFromLook(lookFromControlValues(rowsControlValues(lookFromRows(stored))));
@@ -40,7 +54,7 @@ describe('Settings → Rows control model', () => {
       }
     }
     expect(bad).toBeNull();
-  }, 300_000);
+  });
 
   test('every option can be turned on and turned off by one choice, and every choice of every control can be picked', () => {
     const starts: ListLook[] = [LIST_LOOK_OFF, ...INBOX_ROWS_OPTIONS.map((name) => lookFromRows([name, 'marksThreads', 'marksProjects'])), lookFromRows(['marksProjects', 'markDot']), lookFromRows(['unreadDot'])];

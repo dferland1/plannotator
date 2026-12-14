@@ -122,7 +122,6 @@ describe("plannotator feedback (processes)", () => {
       .join("\n");
     const skillText = readFileSync(resolve(import.meta.dir, "../../skills/core/plannotator/SKILL.md"), "utf-8");
     const skill = skillText.slice(skillText.indexOf("plannotator feedback --stdin"), skillText.indexOf(`\n${FEEDBACK_HEREDOC_END}`) + FEEDBACK_HEREDOC_END.length + 1);
-    const readme = fence(readFileSync(resolve(import.meta.dir, "../../feedback-service/README.md"), "utf-8"), "### Fallback for agents without the CLI");
     const asCli = (template: string) =>
       template
         .replace(/^plannotator feedback/m, '"$PN_BUN" "$PN_ENTRY" feedback')
@@ -131,11 +130,6 @@ describe("plannotator feedback (processes)", () => {
       { name: "prompt", script: asCli(prompt).replace(FEEDBACK_PROMPT_TEXT_LINE, HOSTILE), json: false },
       { name: "help", script: asCli(help).replace("The list jumps to the top after a reload.", HOSTILE), json: false },
       { name: "skill", script: asCli(skill).replace("<the message, exactly as the person approved it>", HOSTILE), json: false },
-      {
-        name: "readme",
-        script: readme.replace(PRODUCT_FEEDBACK_URL, fakeUrl).replace("<the person's words, JSON-escaped>", JSON.stringify(HOSTILE).slice(1, -1)),
-        json: true,
-      },
     ];
   }
 

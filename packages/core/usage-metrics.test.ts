@@ -99,7 +99,7 @@ describe("usageReportBody", () => {
 });
 
 describe("report versions (a release from before a fact list change keeps counting)", () => {
-  const V1 = join(import.meta.dir, "..", "..", "apps", "telemetry", "test", "fixtures", "usage-report-v1.json");
+  const V1 = join(import.meta.dir, "test-fixtures", "usage-report-v1.json");
   const v1Text = () => readFileSync(V1, "utf-8");
 
   test("a version-1 report, exactly as released clients send it, is still accepted, and parses to version 1's facts only", () => {
@@ -129,7 +129,7 @@ describe("report versions (a release from before a fact list change keeps counti
   });
 
   test("a version-2 report, exactly as released clients send it, is still accepted with no list facts; version 2 with a list fact, or version 3 without one, is refused", () => {
-    const v2Text = readFileSync(join(import.meta.dir, "..", "..", "apps", "telemetry", "test", "fixtures", "usage-report-v2.json"), "utf-8");
+    const v2Text = readFileSync(join(import.meta.dir, "test-fixtures", "usage-report-v2.json"), "utf-8");
     const parsed = parseUsageReport(v2Text, "2026-12-01");
     expect(parsed?.v).toBe(2);
     expect(parsed!.facts.map(([p]) => p).filter((p) => p.startsWith("inbox.list."))).toEqual([]);
@@ -146,7 +146,7 @@ describe("report versions (a release from before a fact list change keeps counti
   });
 
   test("a version-3 report, exactly as released clients send it (the fixture's bytes), is still accepted with none of version 4's facts", () => {
-    const v3Text = readFileSync(join(import.meta.dir, "..", "..", "apps", "telemetry", "test", "fixtures", "usage-report-v3.json"), "utf-8");
+    const v3Text = readFileSync(join(import.meta.dir, "test-fixtures", "usage-report-v3.json"), "utf-8");
     const parsed = parseUsageReport(v3Text, "2026-12-01");
     expect(parsed?.v).toBe(3);
     expect(parsed?.groups).toEqual([...USAGE_GROUPS]);
@@ -167,7 +167,7 @@ describe("report versions (a release from before a fact list change keeps counti
     expect(v3.inbox.threads).toEqual({ new: "2-5", active: "0", archived: "0" });
     // The version-3 body a version-4 client falls back to has exactly the shape a released version-3 client sends.
     const shape = (n: unknown): unknown => (typeof n === "object" && n !== null ? Object.fromEntries(Object.entries(n).map(([k, c]) => [k, shape(c)])) : typeof n);
-    const released = JSON.parse(readFileSync(join(import.meta.dir, "..", "..", "apps", "telemetry", "test", "fixtures", "usage-report-v3.json"), "utf-8"));
+    const released = JSON.parse(readFileSync(join(import.meta.dir, "test-fixtures", "usage-report-v3.json"), "utf-8"));
     expect(JSON.stringify(shape(v3.inbox))).toBe(JSON.stringify(shape(released.inbox)));
     const parsed = parseUsageReport(JSON.stringify(v3), "2026-12-01");
     expect(parsed?.facts.length).toBe(USAGE_FACTS.filter((f) => f.since <= 3 && f.path.startsWith("inbox.")).length);
@@ -201,14 +201,5 @@ describe("report versions (a release from before a fact list change keeps counti
     expect(USAGE_SCHEMA_VERSIONS.at(-1)).toBe(USAGE_SCHEMA_VERSION);
     for (const f of USAGE_FACTS) expect(USAGE_SCHEMA_VERSIONS as readonly number[]).toContain(f.since);
     expect(Math.max(...USAGE_FACTS.map((f) => f.since))).toBe(USAGE_SCHEMA_VERSION);
-  });
-});
-
-describe("the published sample", () => {
-  test("apps/telemetry/usage-report.sample.json is a valid report for its day", () => {
-    const text = readFileSync(join(import.meta.dir, "..", "..", "apps", "telemetry", "usage-report.sample.json"), "utf-8");
-    const { day } = JSON.parse(text) as { day: string };
-    const next = new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-    expect(parseUsageReport(text, next)?.groups).toEqual([...USAGE_GROUPS]);
   });
 });

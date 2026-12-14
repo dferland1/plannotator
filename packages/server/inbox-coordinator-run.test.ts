@@ -17,7 +17,6 @@ import { startInTakes } from "./inbox-launch-start-in";
 import { coordinatorWakeOf } from "@plannotator/shared/inbox/coordinator-words";
 import { COORDINATOR_CAPS } from "@plannotator/shared/inbox/coordinator-fields";
 import { inboxWakeText } from "@plannotator/shared/inbox/connection";
-import * as modContract from "../../apps/hook/hooks/mod/inbox-contract";
 import { codexWakeText } from "./inbox-codex-wake";
 import { InboxError } from "@plannotator/shared/inbox/schema";
 import { COORDINATOR_AGENT_RATES, createCoordinatorAgentRoute, INBOX_COORDINATOR_AGENT_ROUTE } from "./inbox-coordinator-agent";
@@ -519,9 +518,8 @@ describe("tell", () => {
     expect(codex).toContain("To answer, use send_message with reply_to set to the id in parentheses on the first line.");
     expect(codex).not.toContain(reply);
     expect(codex.endsWith(`\n\n${words}\n\n[thread msg_new1]`)).toBe(true);
-    // Claude Code (the mod's own copy), Pi, OpenCode: the approved sentence as written, and older connections the same.
-    expect(modContract.inboxWakeText(command)).toContain(`\n${reply}\n\n${words}`);
-    expect(inboxWakeText(command)).toBe(modContract.inboxWakeText(command));
+    // Pi: the approved sentence as written, and older connections the same.
+    expect(inboxWakeText(command)).toContain(`\n${reply}\n\n${words}`);
     expect(inboxWakeText({ ...command, lead: undefined })).toBe(inboxWakeText(command));
     // A lead the body does not open with is not the Inbox's: Codex words the body as it would without one.
     const ordinary = { type: "message" as const, id: "msg_new2", thread_id: "msg_new2", reply_to: null, subject: "Ledger rounding bug", body: words, url: "u", new_thread: true };

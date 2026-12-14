@@ -148,7 +148,6 @@ import { readTailnetOwners, setSessionTailnetOwners, setSessionTailnetServedUrl 
 import { CF_ACCESS_SESSION_LINE, openSessionDoor } from "@plannotator/server/session-cf-access";
 import { resolveCfAccess } from "@plannotator/shared/inbox/cf-access";
 import { allowIgnoredLine } from "@plannotator/shared/inbox/tailnet-refusal";
-import { planReviewEnvFor, scrubModSessionEnv } from "./mod-session-env";
 import { resolveAnnotateTarget } from "./annotate-resolution";
 import { annotateDecisionTarget, reviewDecisionTarget, takeHostReviewId, targetText } from "./decision-target";
 import { formatSessionsJson, formatSessionsTable } from "./sessions-output";
@@ -161,12 +160,10 @@ import {
   reviewHostResult,
   takeHostResultPath,
 } from "./host-result";
-import { readHostMessages, takeHostMessagesPath } from "./host-messages";
 import { exitOnPortInUse } from "./port-in-use";
 import { exitWhenParentGone } from "./orphan-plan-review";
 import { cliReviewAgentWatch, endReviewWhenAgentGone, noTabMsFromEnv } from "./review-agent-watch";
 import { reviewT3Wake } from "./review-t3-wake";
-import { parseModPlanInput, readModPlanRevision, writeModPlanRevisionAck } from "./claude-mod-plan";
 import { INBOX_SESSION_HOST_NAMES, inboxHostSessionFromEnv } from "./inbox-mcp-shim";
 import { isInboxSessionId } from "@plannotator/core/inbox-types";
 import { plansOn } from "@plannotator/shared/plans/switch";
@@ -250,7 +247,6 @@ import { isQwenPlanPermissionRequest, qwenPlanFromEvent, qwenPlanHookOutput } fr
 import { zcodePlanHookOutput } from "./zcode-plan";
 import { readZcodeRecentMessages, recordZcodeStopMessage, zcodeSessionStartOutput } from "./zcode-session";
 import { resolveClaudePlan } from "./claude-plan";
-import { takeModPlanApproval } from "./mod-plan-approval";
 import {
   DATA_DIR_COMMAND_USAGE,
   formatInteractiveNoArgClarification,
@@ -355,14 +351,8 @@ takeEnvPullSessionBridgeConfig();
 // Detached-host result side channel (the Claude Code mod): same treatment, so
 // nothing the server spawns inherits the path.
 takeHostResultPath();
-// The Claude Code mod's recent-messages file for `annotate-last --stdin`.
-takeHostMessagesPath();
 // The `pn-` id a host gave this review, for the `sessions/` registry.
 const hostReviewId = takeHostReviewId();
-// What the Claude Code mod sets for its plugin's own hooks (the Inbox reminder,
-// its marked plan review switch): nothing this process starts, Claude agent
-// jobs included, may inherit it. The switch is kept for this process's own plan hook.
-const modPlanReviewSwitch = scrubModSessionEnv();
 
 // `--origin <agent>` names the calling agent explicitly. ZCode's plugin hooks
 // and slash commands pass it because the app is a GUI process whose PATH and
@@ -2460,19 +2450,7 @@ if (args[0] === "sessions") {
   }
   const copilotDetected = isCopilot || copilotSessionDir !== null;
 
-  const hostMessagesPath = stdinFlag ? takeHostMessagesPath() : undefined;
-  if (hostMessagesPath) {
-    // A detached host (the Claude Code mod) wrote its recent assistant
-    // messages, newest first, so the picker shows as on the transcript path.
-    // stdin still carries the newest text for a CLI that predates the file.
-    const loaded = readHostMessages(hostMessagesPath);
-    if (!loaded.ok) {
-      console.error(`Plannotator: ${loaded.error}.`);
-      process.exit(1);
-    }
-    recentMessages = loaded.messages.map((m) => ({ ...m, lineNumbers: [] }));
-    lastMessage = recentMessages[0] ?? null;
-  } else if (stdinFlag) {
+  if (stdinFlag) {
     const text = (await Bun.stdin.text()).trim();
     if (text) {
       lastMessage = { messageId: "stdin", text, lineNumbers: [] };
@@ -3486,89 +3464,6 @@ if (args[0] === "sessions") {
 
   process.exit(0);
 
-} else if (args[0] === "claude-mod-plan") {
-  // ============================================
-  // CLAUDE CODE MOD PLAN REVIEW (internal)
-  // ============================================
-  //
-  // Started DETACHED by the Claude Code mod (apps/hook/hooks/mod/) after it
-  // answered ExitPlanMode without blocking. Reads { plan, planFilePath?,
-  // permissionMode?, revisionFile? } on stdin, accepts revisions through
-  // `revisionFile` while the review is open, and publishes the decision
-  // through the host result file (PLANNOTATOR_HOST_RESULT_FILE).
-
-  const input = parseModPlanInput(await Bun.stdin.text());
-  if (!input) {
-    console.error("claude-mod-plan: expected { plan, planFilePath?, permissionMode?, revisionFile? } JSON on stdin");
-    process.exit(1);
-  }
-
-  const planProject = (await detectProjectName()) ?? "_unknown";
-  let currentPlan = input.plan;
-  setServerReadyTarget(input.planFilePath);
-  const server = await startPlannotatorServer({
-    plan: input.plan,
-    historyAgent: planHistoryAgent(),
-    origin: "claude-code",
-    planFilePath: input.planFilePath,
-    permissionMode: input.permissionMode,
-    // A chain under the session root's project is continued after a shell cd (#2197).
-    historyRoot: input.projectRoot,
-    planRevisions: true,
-    // The mod delivers an approval's notes (planHostResult composes the
-    // approved-with-notes prompt). The classic PermissionRequest hook below
-    // cannot: its allow decision carries no message.
-    approvalNotesSupported: true,
-    sharingEnabled,
-    shareBaseUrl,
-    pasteApiUrl,
-    htmlContent: planHtmlContent(),
-    onReady: async (url, isRemote, port) => {
-      await handleServerReady(url, isRemote, port);
-      if (isRemote && sharingEnabled) {
-        await writeRemoteShareLink(input.plan, shareBaseUrl, "review the plan", "plan only").catch(() => {});
-      }
-    },
-  });
-
-  registerCliSession({
-    pid: process.pid,
-    port: server.port,
-    url: server.url,
-    mode: "plan",
-    project: planProject,
-    startedAt: new Date().toISOString(),
-    label: `plan-${planProject}`,
-    ...(input.planFilePath ? { target: input.planFilePath } : {}),
-  });
-
-  let lastRevisionSeq = 0;
-  const revisionFile = input.revisionFile;
-  const revisionTimer = revisionFile
-    ? setInterval(() => {
-        const revision = readModPlanRevision(revisionFile, lastRevisionSeq);
-        if (!revision) return;
-        lastRevisionSeq = revision.seq;
-        const pushed = server.updatePlan(revision.plan);
-        if (pushed) currentPlan = revision.plan;
-        writeModPlanRevisionAck(revisionFile, pushed
-          ? { seq: revision.seq, accepted: true, revision: pushed.revision, version: pushed.version, unchanged: pushed.unchanged }
-          : { seq: revision.seq, accepted: false });
-      }, 500)
-    : null;
-
-  const result = await server.waitForDecision();
-  if (revisionTimer) clearInterval(revisionTimer);
-  await Bun.sleep(1500);
-  await server.stop();
-
-  // updatePlan refuses once a decision is claimed, so `currentPlan` is the
-  // exact text the reviewer decided on.
-  const record = planHostResult(result, { approvedPlan: currentPlan, planFilePath: input.planFilePath });
-  publishHostResult(record);
-  console.log(JSON.stringify(record));
-  process.exit(0);
-
 } else {
   // ============================================
   // PLAN REVIEW MODE (default)
@@ -3765,24 +3660,11 @@ if (args[0] === "sessions") {
     process.exit(0);
   }
 
-  // Claude Code with the mod: an ExitPlanMode the mod already approved, whose
-  // classic.PermissionRequest hook was skipped (an organization's plugin guard
-  // seated above it, #2007). Answer the approval; never open a second review.
-  const modApproval = takeModPlanApproval(event, { dataDir: getPlannotatorDataDir(), now: Date.now() });
-  if (modApproval) {
-    console.log(
-      JSON.stringify({ hookSpecificOutput: { hookEventName: "PermissionRequest", decision: modApproval } })
-    );
-    process.exit(0);
-  }
-
-  // Plan review turned off for Claude Code: no decision, so Claude Code shows
-  // its own dialog (or, where the host draws its own plan card, the mod's
-  // marked `0` for this session: the host's card decides).
+  // Plan review turned off for Claude Code: no decision, so Claude Code shows its own dialog.
   if (
     event.hook_event_name === "PermissionRequest" &&
     event.tool_name === "ExitPlanMode" &&
-    !resolvePlanReview(loadConfig(), planReviewEnvFor(modPlanReviewSwitch, event.session_id))
+    !resolvePlanReview(loadConfig(), process.env)
   ) {
     process.exit(0);
   }

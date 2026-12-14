@@ -8,7 +8,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 import { INBOX_MOVED_TO_FIELD_DESCRIPTION, INBOX_MOVED_TO_RULE, inboxAgentTool, inboxToolCall } from "@plannotator/shared/inbox/connection";
 import { InboxStore } from "@plannotator/shared/inbox/store";
 import { createInboxMcpServer, type InboxMcpContext } from "./inbox-mcp";

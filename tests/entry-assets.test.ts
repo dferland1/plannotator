@@ -8,7 +8,7 @@ const root = resolve(import.meta.dir, '..');
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8');
 
 describe('review entry assets', () => {
-  test.each(['apps/portal/index.html', 'apps/hook/index.html', 'apps/review/index.html', 'apps/inbox/index.html', 'apps/inbox/surface.html'])(
+  test.each(['apps/hook/index.html', 'apps/review/index.html', 'apps/inbox/index.html', 'apps/inbox/surface.html'])(
     '%s has no externally hosted startup scripts or styles',
     (path) => {
       expect(read(path)).not.toMatch(
@@ -20,7 +20,7 @@ describe('review entry assets', () => {
   // The portal mounts the same @plannotator/editor App as the hook, so it needs
   // the identical shell: without it the mobile layout's safe-area tokens are
   // inert and the document scrolls behind the app's own scroll ownership.
-  test.each(['apps/hook/index.html', 'apps/review/index.html', 'apps/portal/index.html', 'apps/inbox/index.html'])(
+  test.each(['apps/hook/index.html', 'apps/review/index.html', 'apps/inbox/index.html'])(
     '%s leaves scrolling to the visible-viewport application shell',
     (path) => {
       const html = read(path);
@@ -389,7 +389,6 @@ describe('review entry assets', () => {
     for (const config of [
       'apps/review/vite.config.ts',
       'apps/hook/vite.config.ts',
-      'apps/portal/vite.config.ts',
       'apps/inbox/vite.config.ts',
     ]) {
       expect(read(config)).toContain("'shiki/wasm': path.resolve(");
@@ -400,7 +399,6 @@ describe('review entry assets', () => {
     for (const config of [
       'apps/review/vite.config.ts',
       'apps/hook/vite.config.ts',
-      'apps/portal/vite.config.ts',
       'apps/inbox/vite.config.ts',
     ]) {
       expect(read(config)).toContain("'@pierre/patches': path.resolve(");
@@ -699,34 +697,5 @@ describe('review entry assets', () => {
     // Vite's own output, flat under /assets/; the copied excalidraw fonts (/assets/excalidraw/…) keep fixed names.
     const files = Object.keys(index).filter((p) => /^\/assets\/[^/]+\.(?:woff2|webp|png|jpg|gif|svg)$/.test(p));
     expect({ some: files.length > 0, unnamed: files.filter((p) => packedFileStem(p) === null) }).toEqual({ some: true, unnamed: [] });
-  });
-});
-
-describe('marketing embeds', () => {
-  const youtubePosts = [
-    'apps/marketing/src/content/blog/local-diff-review-for-coding-agents.md',
-    'apps/marketing/src/content/blog/plan-diff-see-what-changed.md',
-    'apps/marketing/src/content/blog/plannotator-meets-pi.md',
-    'apps/marketing/src/content/blog/sharing-plans-with-your-team.md',
-    'apps/marketing/src/content/blog/welcome.md',
-  ];
-
-  test.each(youtubePosts)('%s uses YouTube privacy-enhanced embeds', (path) => {
-    const content = read(path);
-    expect(content).not.toContain('www.youtube.com/embed/');
-    expect(content).toContain('www.youtube-nocookie.com/embed/');
-  });
-
-  test('the in-app help dialog uses YouTube privacy-enhanced embeds', () => {
-    const toolstrip = read('packages/ui/components/AnnotationToolstrip.tsx');
-    expect(toolstrip).not.toContain('www.youtube.com/embed/');
-    expect(toolstrip).toContain('www.youtube-nocookie.com/embed/');
-  });
-
-  test('the Tater sprite sheets reach only the plan editor, which registers them', () => {
-    const sprite = /from\s+['"][^'"]*TaterSprite(?:Pullup|Sitting)['"]/;
-    expect(read('packages/ui/components/Viewer.tsx')).not.toMatch(sprite);
-    expect(read('packages/ui/components/AnnotationToolstrip.tsx')).not.toMatch(sprite);
-    expect(read('packages/editor/App.tsx')).toContain("import '@plannotator/ui/utils/tater-sprites-eager';");
   });
 });

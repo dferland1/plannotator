@@ -1,8 +1,7 @@
 /**
  * #2197: a plan's version history is keyed `history/{project}/{slug}`. The
- * Claude Code hosts also hand the CLI the session's root (the mod's
- * `$.session.root()` as `projectRoot` on `claude-mod-plan`'s stdin, the
- * classic hook's CLAUDE_PROJECT_DIR), which a shell cd does not move. A chain
+ * Claude Code hook hands the CLI the session's root
+ * (CLAUDE_PROJECT_DIR), which a shell cd does not move. A chain
  * the root's project holds is continued when the cwd's project has none, so a
  * resubmit made after the session changed directory into a nested clone still
  * diffs against the earlier version. A new chain still starts under the cwd's
@@ -90,33 +89,26 @@ interface PlanView {
 let launchSeq = 0;
 
 /**
- * One plan submit: start the CLI in `cwd`, read `/api/plan`, deny, wait for exit.
- * `kind` "mod" runs `claude-mod-plan` (the stdin may carry `projectRoot`);
- * "classic" runs the PermissionRequest hook with `env`.
+ * One plan submit: start the CLI in `cwd` as the PermissionRequest hook with `env`,
+ * read `/api/plan`, deny, wait for exit.
  */
 async function submit(
   w: ReturnType<typeof world>,
-  opts: { kind: "mod" | "classic"; cwd: string; plan: string; projectRoot?: string; env?: Record<string, string> },
+  opts: { cwd: string; plan: string; env?: Record<string, string> },
 ): Promise<PlanView> {
   const launch = join(w.data, "claude-code-mod", "session-1", `launch-${++launchSeq}`);
   mkdirSync(launch, { recursive: true });
   const ready = join(launch, "ready");
-  const stdin =
-    opts.kind === "mod"
-      ? { plan: opts.plan, ...(opts.projectRoot ? { projectRoot: opts.projectRoot } : {}) }
-      : {
-          hook_event_name: "PermissionRequest",
-          tool_name: "ExitPlanMode",
-          session_id: "session-1",
-          permission_mode: "plan",
-          tool_input: { plan: opts.plan },
-        };
-  const proc = Bun.spawn([process.execPath, "run", entry, ...(opts.kind === "mod" ? ["claude-mod-plan"] : [])], {
+  const stdin = {
+    hook_event_name: "PermissionRequest",
+    tool_name: "ExitPlanMode",
+    session_id: "session-1",
+    permission_mode: "plan",
+    tool_input: { plan: opts.plan },
+  };
+  const proc = Bun.spawn([process.execPath, "run", entry], {
     cwd: opts.cwd,
-    env: baseEnv(w.data, ready, {
-      ...(opts.kind === "mod" ? { PLANNOTATOR_HOST_RESULT_FILE: join(launch, "result.json") } : {}),
-      ...opts.env,
-    }),
+    env: baseEnv(w.data, ready, { ...opts.env }),
     stdin: new TextEncoder().encode(JSON.stringify(stdin)),
     stdout: "pipe",
     stderr: "pipe",
@@ -138,44 +130,33 @@ const V1 = "# Ship it\n\n1. First.\n";
 const V2 = "# Ship it\n\n1. First.\n2. Second.\n";
 
 describe("plan history follows the session root, not the shell's cwd (#2197)", () => {
-  test("claude-mod-plan: a resubmit after cd into a nested clone is version 2 of the same chain", async () => {
-    const w = world();
-    const first = await submit(w, { kind: "mod", cwd: w.workspace, plan: V1, projectRoot: w.workspace });
-    expect(first.versionInfo).toMatchObject({ version: 1, project: "workspace" });
-
-    const second = await submit(w, { kind: "mod", cwd: w.serviceA, plan: V2, projectRoot: w.workspace });
-    expect(second.versionInfo).toMatchObject({ version: 2, totalVersions: 2, project: "workspace" });
-    expect(second.previousPlan).toBe(V1);
-    expect(existsSync(join(w.data, "history", "service-a"))).toBe(false);
-  }, 60_000);
-
   test("classic hook: CLAUDE_PROJECT_DIR names the project, so the cd keeps the chain", async () => {
     const w = world();
     const env = { CLAUDE_PROJECT_DIR: w.workspace };
-    const first = await submit(w, { kind: "classic", cwd: w.workspace, plan: V1, env });
+    const first = await submit(w, { cwd: w.workspace, plan: V1, env });
     expect(first.versionInfo).toMatchObject({ version: 1, project: "workspace" });
 
-    const second = await submit(w, { kind: "classic", cwd: w.serviceA, plan: V2, env });
+    const second = await submit(w, { cwd: w.serviceA, plan: V2, env });
     expect(second.versionInfo).toMatchObject({ version: 2, totalVersions: 2, project: "workspace" });
     expect(second.previousPlan).toBe(V1);
   }, 60_000);
 
   test("a brand-new plan from a nested clone starts under the clone's project, as before", async () => {
     const w = world();
-    const view = await submit(w, { kind: "mod", cwd: w.serviceA, plan: V1, projectRoot: w.workspace });
+    const view = await submit(w, { cwd: w.serviceA, plan: V1, env: { CLAUDE_PROJECT_DIR: w.workspace } });
     expect(view.versionInfo).toMatchObject({ version: 1, project: "service-a" });
     expect(view.previousPlan).toBeNull();
     expect(existsSync(join(w.data, "history", "workspace"))).toBe(false);
 
-    const classic = await submit(w, { kind: "classic", cwd: w.serviceB, plan: "# Other plan\n\n1. One.\n", env: { CLAUDE_PROJECT_DIR: w.workspace } });
+    const classic = await submit(w, { cwd: w.serviceB, plan: "# Other plan\n\n1. One.\n", env: { CLAUDE_PROJECT_DIR: w.workspace } });
     expect(classic.versionInfo).toMatchObject({ version: 1, project: "service-b" });
     expect(existsSync(join(w.data, "history", "workspace"))).toBe(false);
   }, 60_000);
 
   test("same-heading plans from two clones under one root stay separate chains", async () => {
     const w = world();
-    const a = await submit(w, { kind: "mod", cwd: w.serviceA, plan: V1, projectRoot: w.workspace });
-    const b = await submit(w, { kind: "mod", cwd: w.serviceB, plan: V2, projectRoot: w.workspace });
+    const a = await submit(w, { cwd: w.serviceA, plan: V1, env: { CLAUDE_PROJECT_DIR: w.workspace } });
+    const b = await submit(w, { cwd: w.serviceB, plan: V2, env: { CLAUDE_PROJECT_DIR: w.workspace } });
     expect(a.versionInfo).toMatchObject({ version: 1, project: "service-a" });
     expect(b.versionInfo).toMatchObject({ version: 1, totalVersions: 1, project: "service-b" });
     expect(b.previousPlan).toBeNull();
@@ -183,9 +164,9 @@ describe("plan history follows the session root, not the shell's cwd (#2197)", (
 
   test("no root given: history lands under the cwd's repository, exactly as before", async () => {
     const w = world();
-    const mod = await submit(w, { kind: "mod", cwd: w.serviceA, plan: V1 });
-    expect(mod.versionInfo).toMatchObject({ version: 1, project: "service-a" });
-    const classic = await submit(w, { kind: "classic", cwd: w.serviceA, plan: V2 });
+    const first = await submit(w, { cwd: w.serviceA, plan: V1 });
+    expect(first.versionInfo).toMatchObject({ version: 1, project: "service-a" });
+    const classic = await submit(w, { cwd: w.serviceA, plan: V2 });
     expect(classic.versionInfo).toMatchObject({ version: 2, project: "service-a" });
 
     const projects = (await Array.fromAsync(new Bun.Glob("*/*/*.md").scan({ cwd: join(w.data, "history") }))).sort();
@@ -197,7 +178,7 @@ describe("plan history follows the session root, not the shell's cwd (#2197)", (
 
   test("a root that is not an existing folder is ignored", async () => {
     const w = world();
-    const view = await submit(w, { kind: "mod", cwd: w.serviceA, plan: V1, projectRoot: join(w.root, "missing") });
+    const view = await submit(w, { cwd: w.serviceA, plan: V1, env: { CLAUDE_PROJECT_DIR: join(w.root, "missing") } });
     expect(view.versionInfo).toMatchObject({ version: 1, project: "service-a" });
   }, 60_000);
 });

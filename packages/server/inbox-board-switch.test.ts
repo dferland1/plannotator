@@ -25,11 +25,10 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { INBOX_AGENT_RULES, INBOX_TOOL_BOARD_OFF_NOTE, inboxAgentTool, inboxToolCall, parseInboxToolList } from "@plannotator/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool } from "../../apps/hook/hooks/mod/inbox-contract";
 import { startInboxServer, type InboxServer } from "./inbox";
 import { INBOX_BOARD_OFF_TEXT } from "./inbox-mcp";
 import { INBOX_TOOL_COST_WITH_BOARD } from "@plannotator/core/inbox-types";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 
 const roots: string[] = [];
 const servers: InboxServer[] = [];
@@ -95,7 +94,7 @@ test("off by default: no card tool, a card call answers board_off and writes not
   expect(INBOX_DEFAULT_TOOLS.map((tool) => tool.name)).not.toContain("card");
   // Off, the agent tool says once that the Board exists and where to read about it (the owner, 2026-10-27):
   // built from the live list (Pi, OpenCode) and from the mod's bundled one.
-  for (const tool of [inboxAgentTool(parseInboxToolList((await w.rpc("tools/list", {})).result))!, modAgentTool(INBOX_DEFAULT_TOOLS)!]) {
+  for (const tool of [inboxAgentTool(parseInboxToolList((await w.rpc("tools/list", {})).result))!, inboxAgentTool(INBOX_DEFAULT_TOOLS)!]) {
     expect(tool.description.split(INBOX_TOOL_BOARD_OFF_NOTE)).toHaveLength(2);
     // Claude Code cuts a description at 2,048 characters: the last line (the help pointer) must survive.
     expect(tool.description.length).toBeLessThan(2048);

@@ -4,14 +4,11 @@
  * A DOM-gated test file skips itself unless `DOM_TESTS=1` puts happy-dom
  * globals in place, so the plain `bun test` sweep runs none of its assertions.
  * The only place those files execute is the hand-maintained list in
- * `tests/dom-test-list.txt` (run by the `dom-*` lanes of
- * `.github/workflows/test.yml`) or one of that workflow's own-process DOM
- * steps, and every feature that adds one has to remember to append to it — which is exactly what stopped happening: three
- * PRs in one release added seven files and 34 tests that never ran in CI,
- * guarding controls that had just shipped.
+ * `tests/dom-test-list.txt` or `tests/dom-own-process-list.txt`, and every
+ * feature that adds one has to remember to append to it.
  *
- * The failure this catches: a DOM-gated test file that exists, passes locally,
- * and is dead weight in CI.
+ * The failure this catches: a DOM-gated test file that exists, passes when run
+ * by hand, and never runs in the sweep.
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -46,7 +43,7 @@ function testFiles(dir: string, out: string[] = []): string[] {
 }
 
 describe('DOM test allowlist', () => {
-  test('every DOM-gated test file is in tests/dom-test-list.txt or an own-process DOM step of the CI workflow', () => {
+  test('every DOM-gated test file is in tests/dom-test-list.txt or tests/dom-own-process-list.txt', () => {
     const listed = new Set([...domListFiles(), ...ownProcessDomStepFiles()]);
 
     const gated = SEARCH_ROOTS

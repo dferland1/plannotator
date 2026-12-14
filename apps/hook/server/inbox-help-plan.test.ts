@@ -13,8 +13,7 @@ import { tmpdir } from "node:os";
 import { INBOX_PLAN_HELP } from "@plannotator/core/inbox-actions";
 import { INBOX_AGENT_FIELD_DESCRIPTIONS, INBOX_PLAN_GUIDE } from "@plannotator/shared/inbox/connection";
 import { SEND_BODY_DESCRIPTION } from "@plannotator/server/inbox-mcp";
-import { INBOX_AGENT_FIELD_DESCRIPTIONS as MOD_FIELDS, INBOX_PLAN_GUIDE as MOD_PLAN_GUIDE } from "../hooks/mod/inbox-contract";
-import { INBOX_DEFAULT_TOOLS } from "../hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../../tests/helpers/inbox-default-tools";
 import { createAgentEnvironmentFor } from "../../../packages/server/inbox-agents";
 import { formatInboxHelp } from "./inbox-help";
 import { INBOX_HELP_PLAN_TOPIC, inboxHelpTopic } from "./inbox-help-before-after";
@@ -33,10 +32,8 @@ describe("the plan sentence on every body", () => {
     const bodies: [string, string][] = [
       ["MCP send_message", SEND_BODY_DESCRIPTION],
       ["agent tool (Pi, OpenCode)", INBOX_AGENT_FIELD_DESCRIPTIONS.send_message!.body!],
-      ["Claude Code mod", MOD_FIELDS.send_message!.body!],
       ["bundled list", bundledBody()],
     ];
-    expect(MOD_PLAN_GUIDE).toBe(INBOX_PLAN_GUIDE);
     for (const [where, body] of bodies) {
       expect([where, count(body, INBOX_PLAN_GUIDE)]).toEqual([where, 1]);
       expect([where, paragraphs(body).includes(INBOX_PLAN_GUIDE)]).toEqual([where, true]);

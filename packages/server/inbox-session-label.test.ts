@@ -19,7 +19,7 @@ import type { InboxComposeProject, InboxComposeSession } from "@plannotator/core
 import { InboxAgentConnection, InboxWake, type InboxWakeTarget } from "@plannotator/shared/inbox/agent-link";
 import { INBOX_BRIDGE_EVENT_PATH, INBOX_BRIDGE_POLL_PATH, inboxToolCall, type InboxToolInfo } from "@plannotator/shared/inbox/connection";
 import { InboxStore } from "@plannotator/shared/inbox/store";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 import { startInboxServer, type InboxServer } from "./inbox";
 import { cleanInboxSessionLabel, createInboxLiveSessions } from "./inbox-sessions";
 import { inboxDir } from "@plannotator/shared/inbox/schema";

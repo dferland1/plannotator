@@ -15,7 +15,6 @@ import { INBOX_NOTE_AGENT_IDS, type InboxNoteAgentId } from "@plannotator/core/i
 import { inboxNoteFileOf, inboxReminderRulesFor, resolveInboxReminderText } from "@plannotator/shared/config";
 import { INBOX_REMINDER_MAX_CHARS, INBOX_RULES_LEAD, inboxNoteHoldsRules, inboxReminderText } from "@plannotator/shared/inbox/connection";
 import { AGENT_FILE_MAX_BYTES, readAgentFile } from "./agent-files";
-import { inboxReminderRulesAfterNote } from "../../apps/hook/hooks/mod/enabled";
 import { createFakeAgents, type FakeAgents } from "../../tests/helpers/fake-agents";
 import {
   addInboxNote,
@@ -176,7 +175,6 @@ describe("rules a note does not take: past what Settings saves, or past the file
       expect(noteHolds(agent, shared(LONG))).toBe(false);
     }
     // The reminders' own check finds no rules in the note, and the MCP instructions get them as before.
-    expect(inboxReminderRulesAfterNote(LONG, read(CLAUDE_FILE()))).toBe(LONG);
     expect(inboxReminderRulesFor(shared(LONG), "claude-code", place())).toBe(LONG);
     expect(resolveInboxMcpReminder(shared(LONG))).toEqual({ custom: null, rules: LONG });
     // A refresh to such rules puts today's block back; at the limit itself the note takes them.
@@ -390,7 +388,7 @@ describe("each agent gets its rules exactly once", () => {
     } catch {
       // No file.
     }
-    const rules = host === "claude-code" ? inboxReminderRulesAfterNote(inboxReminderRulesFor(config as never, host, { env: {}, homeDir: "/nonexistent" }), fileText || null) : inboxReminderRulesFor(config as never, host, place());
+    const rules = inboxReminderRulesFor(config as never, host, place());
     return { fileText, reminder: resolveInboxReminderText(config as never, host, { wakes, rules }) };
   };
   const hosts = ["claude-code", "pi", "opencode"] as const;

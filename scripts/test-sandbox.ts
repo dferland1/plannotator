@@ -42,7 +42,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { SANDBOX_NO_KEYCHAIN_ENV } from "../packages/shared/child-env";
 import { NO_BROWSER } from "../tests/helpers/no-browser";
-import { DOM_GATE_SELF, DOM_LIST, domListFiles, isDomGated, ownProcessDomStepFiles, WORKFLOW } from "./dom-gating";
+import { DOM_GATE_SELF, DOM_LIST, domListFiles, isDomGated, ownProcessDomStepFiles } from "./dom-gating";
 import { accountHome, isScratchDataDir } from "../tests/helpers/real-data-dir";
 
 export const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -118,7 +118,7 @@ export function parseSandboxArgs(argv: readonly string[], cwd: string, env: Read
     if (OWN_CONFIG_SPECS.has(file)) throw new SandboxRefusal(`${file} runs under its own config: bun run test:parity:inbox-thread`);
     if (file.startsWith("tests/e2e/") && !E2E_SPEC.test(file)) throw new SandboxRefusal(`${file} is not a tests/e2e/*.spec.ts spec`);
     if (!E2E_SPEC.test(file) && !domFiles.has(file) && !DOM_GATE_SELF.has(file) && isDomGated(readFileSync(join(REPO_ROOT, file), "utf8"))) {
-      throw new SandboxRefusal(`${file} needs happy-dom but is in neither ${DOM_LIST} nor a DOM step of ${WORKFLOW}: add it to ${DOM_LIST}, or every test in it skips, here and in CI`);
+      throw new SandboxRefusal(`${file} needs happy-dom but is in neither ${DOM_LIST} add it to ${DOM_LIST} (or tests/dom-own-process-list.txt), or every test in it skips`);
     }
     return file;
   });

@@ -1,13 +1,11 @@
 /**
  * #1617: Bun app-HTML routes serve the page compressed to network-reachable
  * sessions (remote mode, --tailscale) and exactly as before to local ones.
- * Nothing else changes shape: API JSON, the framed-embed 404 (#1561), and the
- * VS Code cookie proxy's identity path.
+ * Nothing else changes shape: API JSON and the framed-embed 404 (#1561).
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createCookieProxy, type CookieProxy } from "../../apps/vscode-extension/src/cookie-proxy";
 import { normalizeGoalSetupBundle } from "@plannotator/shared/goal-setup";
 import { createTestEnvironment } from "../../tests/helpers/environment";
 import { closeServer, occupyConsecutivePorts } from "../../tests/helpers/ports";
@@ -170,35 +168,6 @@ describe("Bun app HTML: local sessions are unchanged", () => {
       annotate.stop();
       review.stop();
       goal.stop();
-    }
-  });
-});
-
-describe("VS Code cookie proxy in front of a compressing server", () => {
-  let proxy: CookieProxy | undefined;
-  afterEach(() => {
-    proxy?.server.close();
-    proxy = undefined;
-  });
-
-  test("a webview asking for br still gets plain, injectable HTML", async () => {
-    // Remote (compressing) upstream, the worst case for the proxy.
-    await isolate(true);
-    const html = makeAppHtml("bun-vscode-proxy");
-    const server = await startPlannotatorServer({ plan: "# Plan", origin: "claude-code", htmlContent: html });
-    try {
-      proxy = await createCookieProxy({ loadCookies: () => "plannotator-identity=tater", onSaveCookies: () => {} });
-      const proxiedUrl = proxy.rewriteUrl(`${server.url}/`);
-      // What the Electron webview sends.
-      const res = await rawRequest(proxiedUrl, { headers: { "accept-encoding": "gzip, deflate, br, zstd" } });
-      expect(res.status).toBe(200);
-      expect(res.headers["content-encoding"]).toBeUndefined();
-      const text = res.body.toString("utf8");
-      // The proxy's injection landed and the app page follows intact.
-      expect(text).toContain("Object.defineProperty(document,\"cookie\"");
-      expect(text).toContain(html.slice(html.indexOf("<body>")));
-    } finally {
-      await server.stop();
     }
   });
 });

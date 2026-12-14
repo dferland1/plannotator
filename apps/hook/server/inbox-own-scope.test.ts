@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EXPANDING_SYSTEMD_RUN, HOSTILE_WORDS } from "../hooks/mod/testing/fake-systemd-run";
+import { EXPANDING_SYSTEMD_RUN, HOSTILE_WORDS } from "../../../tests/helpers/fake-systemd-run";
 import { detachedInboxArgv, inStoppableUnit } from "./inbox-own-scope";
 
 // What /proc/self/cgroup shows (cgroup v2) in T3 Code's per-thread scope, and in a login session.

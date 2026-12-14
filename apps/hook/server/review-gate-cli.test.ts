@@ -11,7 +11,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { removeStubbedHtml, stubHookDistHtml } from "../../../tests/helpers/hook-dist-stub";
-import { deliveryFor } from "../hooks/mod/delivery";
 
 const entry = resolve(import.meta.dir, "index.ts");
 const roots: string[] = [];
@@ -112,12 +111,5 @@ describe("review --gate", () => {
     expect(stdout.trim()).not.toBe("");
     expect(record).toMatchObject({ v: 1, surface: "review", decision: "approved", noop: true, message: stdout.trim() });
 
-    // The mod only logs it for an ungated launch, and delivers it for a gated one.
-    const context = { subject: "change.patch", sessionId: "pn-abc123", overflowPath: "/unused/feedback.md" };
-    expect(deliveryFor(record, context).action).toBe("log");
-    const gated = deliveryFor(record, { ...context, deliverApproval: true });
-    expect(gated.action).toBe("submit");
-    expect(gated.action === "submit" && gated.text).toStartWith("Plannotator: change.patch (pn-abc123) — Approved.");
-    expect(gated.action === "submit" && gated.text).toContain(stdout.trim());
   }, 30_000);
 });

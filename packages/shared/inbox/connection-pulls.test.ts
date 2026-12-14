@@ -8,7 +8,6 @@
  */
 import { expect, test } from "bun:test";
 import { INBOX_WAKE_CLOSING_LINE, inboxPullsWakeLine, inboxStepsWakeLine, inboxWakeText } from "./connection";
-import { inboxWakeText as modWakeText } from "../../../apps/hook/hooks/mod/inbox-contract";
 
 const NOW = Date.parse("2026-11-08T13:30:00.000Z");
 const base = { type: "reply" as const, id: "msg_01REPLY", thread_id: "msg_01THREAD", subject: "Invoice retries", body: "Merge it when green." };
@@ -20,14 +19,13 @@ test("the approved words: what the person added and removed", () => {
 
 test("the line sits after the person's words, before the steps line and the closing line, in every host's wake", () => {
   const command = { ...base, pulls_changed: { added: ["o/r#12"], removed: [] }, steps: { done: 2, total: 5, doing: "Replay" } };
-  for (const text of [inboxWakeText(command, NOW), modWakeText(command, NOW)]) {
+  for (const text of [inboxWakeText(command, NOW)]) {
     const pulls = text.indexOf("The person changed this thread's PRs: added o/r#12.");
     const steps = text.indexOf(inboxStepsWakeLine({ done: 2, total: 5, doing: "Replay" }));
     expect(pulls).toBeGreaterThan(text.indexOf("Merge it when green."));
     expect(steps).toBeGreaterThan(pulls);
     expect(text.endsWith(INBOX_WAKE_CLOSING_LINE)).toBe(true);
   }
-  expect(modWakeText(command, NOW)).toBe(inboxWakeText(command, NOW));
 });
 
 test("nothing is printed for a missing, empty or malformed change", () => {

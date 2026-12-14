@@ -97,7 +97,7 @@ describe("the source scan", () => {
 
   test("finds the test and script sources it guards", () => {
     // Sentinels: if the walk stops reaching these, the scan proves nothing.
-    for (const known of ["tests/helpers/inbox-world.ts", "tests/e2e/inbox-scratch.ts", "apps/hook/server/inbox-cli.test.ts", "scripts/dast/target.ts", "scripts/inbox-sim.ts"]) {
+    for (const known of ["tests/helpers/inbox-world.ts", "tests/e2e/inbox-scratch.ts", "apps/hook/server/inbox-cli.test.ts", "scripts/inbox-sim.ts"]) {
       expect(files).toContain(known);
     }
   });
@@ -310,7 +310,7 @@ describe("the import-time sandbox works with no bunfig", () => {
     expect(isScratchDataDir(tmpdir())).toBe(false); // The temp root itself is not a sandbox.
   });
 
-  test("the Inbox dev scripts refuse the default data dir, and DAST refuses none", async () => {
+  test("the Inbox dev scripts refuse the default data dir", async () => {
     // These scripts START an Inbox when the guard lets them through, so the
     // proof runs them under a scratch HOME: there, $HOME/.plannotator is the
     // default data dir the guard must refuse, and a broken guard could only
@@ -325,12 +325,6 @@ describe("the import-time sandbox works with no bunfig", () => {
     const dom = await bun([join(repoRoot, "tests", "helpers", "inbox-dom-server.ts"), theDefault, cwd, "1"], cwd, env);
     expect(dom.code).not.toBe(0);
     expect(dom.stderr).toContain("real Plannotator data directory");
-    const dast = await bun([join(repoRoot, "scripts", "dast", "target.ts")], cwd, { ...env, PLANNOTATOR_DAST_ISOLATED: "1", PLANNOTATOR_RELAY_URL: "http://127.0.0.1:9", PLANNOTATOR_DATA_DIR: theDefault });
-    expect(dast.code).not.toBe(0);
-    expect(dast.stderr).toContain("real Plannotator data directory");
-    const dastUnset = await bun([join(repoRoot, "scripts", "dast", "target.ts")], cwd, { ...env, PLANNOTATOR_DAST_ISOLATED: "1" });
-    expect(dastUnset.code).not.toBe(0);
-    expect(dastUnset.stderr).toContain("no data directory");
   }, 60_000);
 });
 

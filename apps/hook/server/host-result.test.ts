@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { annotateContextLine, annotateHostResult, isAllowedHostResultPath, planHostResult, reviewHostResult, takeHostResultPath, HOST_RESULT_FILE_ENV } from "./host-result";
 import { buildReviewOutput } from "./review-output";
 import { formatAnnotateOutcome } from "./annotate-output";
-import { deliveryFor } from "../hooks/mod/delivery";
 
 describe("reviewHostResult", () => {
   test("LGTM and Close never reach the agent; feedback does, as the CLI prints it", () => {
@@ -54,22 +53,6 @@ describe("reviewHostResult", () => {
     expect(record.platform).toBeUndefined();
     expect(record.message).toBe(output.message);
     expect(record.message).toContain(feedback);
-  });
-
-  // End to end on the mod path: the record the CLI writes for such feedback
-  // reaches the mod's delivery decision as a turn, while the marked platform
-  // post still only logs with the follow-up suggestion.
-  test("the mod submits zero-annotation feedback and only logs the platform post", () => {
-    const context = { subject: "PR #1", overflowPath: "/data/x/feedback.md" };
-    const descriptionOnly = { approved: false, feedback: "## PR description\n\nExplain the fallback.", annotations: [] };
-    const delivered = deliveryFor(reviewHostResult(descriptionOnly, buildReviewOutput(descriptionOnly, "claude-code")), context);
-    expect(delivered.action).toBe("submit");
-    expect(delivered.action === "submit" && delivered.text).toContain("Explain the fallback.");
-
-    const posted = { approved: false, feedback: "Pull request reviewed on GitHub: https://github.com/o/r/pull/1", annotations: [], platform: true };
-    const logged = deliveryFor(reviewHostResult(posted, buildReviewOutput(posted, "claude-code")), context);
-    expect(logged.action).toBe("log");
-    expect(logged.action === "log" && logged.suggest).toBe("address the review comments on PR #1");
   });
 
   test("an empty submit with no annotations stays a no-op", () => {
@@ -196,20 +179,5 @@ describe("decision target", () => {
     expect(planHostResult({ approved: true }, { approvedPlan: "# p", planFilePath: "/home/u/.claude/plans/p.md" }).target)
       .toBe("/home/u/.claude/plans/p.md");
     expect(planHostResult({ approved: false, feedback: "no" }, { approvedPlan: "# p" })).not.toHaveProperty("target");
-  });
-
-  test("the mod's turn for a bare gated approval names the full path, not just the file name", () => {
-    const record = annotateHostResult({ approved: true, feedback: "" }, { kind: "file", target: "/w/releases-2026-10-04/QUESTIONS.md" });
-    const delivery = deliveryFor(JSON.parse(JSON.stringify(record)), {
-      subject: "QUESTIONS.md",
-      sessionId: "pn-abc123",
-      overflowPath: "/tmp/feedback.md",
-      deliverApproval: true,
-    });
-    expect(delivery.action).toBe("submit");
-    expect(delivery.text.split("\n").slice(0, 2)).toEqual([
-      "Plannotator: QUESTIONS.md (pn-abc123) — Approved.",
-      "Target: /w/releases-2026-10-04/QUESTIONS.md",
-    ]);
   });
 });

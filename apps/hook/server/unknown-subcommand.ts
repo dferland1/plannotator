@@ -15,7 +15,6 @@ const INTERNAL_SUBCOMMANDS = [
   "opencode-annotate-last",
   "dsh-plan",
   "copilot-plan",
-  "claude-mod-plan",
   "zcode-install",
   "zcode-stop-cache",
   "zcode-session-start",

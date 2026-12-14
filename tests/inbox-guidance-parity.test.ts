@@ -58,15 +58,11 @@ import {
   inboxAgentTool,
   inboxReminderText,
 } from "../packages/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool, inboxReminderText as modReminderText } from "../apps/hook/hooks/mod/inbox-contract";
-import { INBOX_DEFAULT_TOOLS } from "../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "./helpers/inbox-default-tools";
 import { INBOX_MCP_INSTRUCTIONS } from "../packages/server/inbox-mcp";
 import { INBOX_NOTE_BODY } from "../packages/server/inbox-agent-notes";
 import { createAgentEnvironmentFor } from "../packages/server/inbox-agents";
 import { formatInboxHelp } from "../apps/hook/server/inbox-help";
-import { buildLlmsInbox } from "../apps/marketing/src/lib/llms";
-import { inboxCommandTurnText } from "../apps/opencode-plugin/cli-bridge";
-import { runDroidInboxCommand } from "./helpers/droid-inbox-command";
 
 const root = resolve(import.meta.dir, "..");
 const home = realpathSync(mkdtempSync(join(tmpdir(), "plannotator-guidance-parity-")));
@@ -78,7 +74,6 @@ const entryText = (tool: { description: string; inputSchema: Record<string, unkn
   return `${tool!.description}\n${JSON.stringify(tool!.inputSchema)}`;
 };
 
-const CLAUDE_CODE_TOOL = "mcp__plannotator__plannotator_inbox";
 
 /**
  * People type `/plannotator-inbox` expecting it to teach their agent the
@@ -89,28 +84,21 @@ const CLAUDE_CODE_TOOL = "mcp__plannotator__plannotator_inbox";
 const COMMAND_FILES = [
   "apps/skills/claude/plannotator-inbox/SKILL.md",
   "apps/skills/core/plannotator-inbox/SKILL.md",
-  "apps/opencode-plugin/commands/plannotator-inbox.md",
-  "apps/gemini/commands/plannotator-inbox.toml",
 ] as const;
-const DROID_OUTPUT = "/plannotator-inbox: Droid's script output";
 const INBOX_COMMANDS: Record<string, string> = {
   ...Object.fromEntries(COMMAND_FILES.map((path) => [`/plannotator-inbox: ${path}`, readFileSync(join(root, path), "utf8")])),
-  [DROID_OUTPUT]: process.platform === "win32" ? "" : runDroidInboxCommand("echo 'http://127.0.0.1:61234/'").stdout,
   "/plannotator-inbox briefing: Claude Code mod, Pi, OpenCode 2": INBOX_COMMAND_BRIEFING,
-  "/plannotator-inbox: OpenCode 1's command turn": inboxCommandTurnText("Plannotator Inbox: http://127.0.0.1:61234/"),
 };
 const inboxCommands = Object.keys(INBOX_COMMANDS);
 /** The copies the person's command answers in the agent's own turn: they end by passing the address on. */
 const inboxCommandTurns = inboxCommands.filter((name) => name !== "/plannotator-inbox briefing: Claude Code mod, Pi, OpenCode 2");
 /** Where the agent may have no `plannotator_inbox` tool at all, so the send line names the MCP server alone. */
-const MCP_ONLY_SEND = ["/plannotator-inbox: apps/gemini/commands/plannotator-inbox.toml", DROID_OUTPUT];
+const MCP_ONLY_SEND: string[] = [];
 
 const SURFACES: Record<string, string> = {
-  "tool: Claude Code (mod copy, bundled list)": entryText(modAgentTool(INBOX_DEFAULT_TOOLS)),
   "tool: Pi, OpenCode 2 (wake)": entryText(inboxAgentTool(INBOX_DEFAULT_TOOLS)),
   "tool: OpenCode 1 (no wake)": entryText(inboxAgentTool(INBOX_DEFAULT_TOOLS, { wakes: false })),
   "MCP instructions: Codex, Gemini, Cursor, Grok, MCP clients": INBOX_MCP_INSTRUCTIONS,
-  "reminder: Claude Code (session start, compaction hook)": modReminderText(CLAUDE_CODE_TOOL),
   "reminder: Pi, OpenCode 2": inboxReminderText(),
   "reminder: OpenCode 1 (no wake)": inboxReminderText(undefined, { wakes: false }),
   "note (opt-in)": INBOX_NOTE_BODY,
@@ -134,7 +122,7 @@ const SENTENCES = {
 } as const;
 
 type Sentence = keyof typeof SENTENCES;
-const reminders = ["reminder: Claude Code (session start, compaction hook)", "reminder: Pi, OpenCode 2", "reminder: OpenCode 1 (no wake)"];
+const reminders = ["reminder: Pi, OpenCode 2", "reminder: OpenCode 1 (no wake)"];
 const prose = ["note (opt-in)", "plannotator inbox --help", "plannotator skill"];
 
 /** Where a core sentence may be missing or reworded, and why. Anything else must carry it verbatim. */
@@ -189,11 +177,6 @@ describe("Inbox guidance parity across harnesses", () => {
     expect(SURFACES["MCP instructions: Codex, Gemini, Cursor, Grok, MCP clients"]).toContain(rules);
   });
 
-  test("Claude Code's tool is the one Pi and OpenCode 2 get: the mod's contract copy builds the same entry", () => {
-    expect(SURFACES["tool: Claude Code (mod copy, bundled list)"]).toBe(SURFACES["tool: Pi, OpenCode 2 (wake)"]);
-    expect(modReminderText(CLAUDE_CODE_TOOL)).toBe(INBOX_REMINDER_TEXT.replace("plannotator_inbox", CLAUDE_CODE_TOOL));
-  });
-
   test("the wake and no-wake forms differ only where the harness does: how the reply comes back", () => {
     // The tool: OpenCode 1 lacks only the wake note.
     expect(SURFACES["tool: OpenCode 1 (no wake)"]).toBe(SURFACES["tool: Pi, OpenCode 2 (wake)"].replace(`\n\n${INBOX_TOOL_WAKE_NOTE}`, ""));
@@ -219,7 +202,6 @@ describe("Inbox guidance parity across harnesses", () => {
   test("the texts Claude Code cuts at 2,048 characters fit whole with every rule in them", () => {
     // Fitting by dropping a rule would pass a bare length check: each must carry INBOX_AGENT_RULES and still fit.
     const capped = {
-      "tool: Claude Code (mod copy, bundled list)": modAgentTool(INBOX_DEFAULT_TOOLS)!.description,
       "tool: Pi, OpenCode 2 (wake)": inboxAgentTool(INBOX_DEFAULT_TOOLS)!.description,
       "tool: OpenCode 1 (no wake)": inboxAgentTool(INBOX_DEFAULT_TOOLS, { wakes: false })!.description,
       "MCP instructions": INBOX_MCP_INSTRUCTIONS,
@@ -245,7 +227,6 @@ describe("Inbox guidance parity across harnesses", () => {
 
   test("the docs that quote the reminder quote it as agents get it", () => {
     const docs = (path: string) => readFileSync(join(root, path), "utf8");
-    expect(docs("apps/marketing/src/content/docs/reference/inbox.md")).toContain(`> ${INBOX_REMINDER_TEXT}\n`);
     // The inboxReminder entry under config-only settings.
     expect(docs("docs/agent-guides/environment.md")).toContain(`("${INBOX_REMINDER_TEXT}"`);
   });
@@ -269,7 +250,6 @@ describe("Inbox guidance parity across harnesses", () => {
 
   test("the command copies still open the Inbox, and their ending starts and resumes no work", () => {
     for (const path of COMMAND_FILES) expect([path, INBOX_COMMANDS[`/plannotator-inbox: ${path}`]!.includes("plannotator inbox --open")]).toEqual([path, true]);
-    expect(readFileSync(join(root, "apps/droid-plugin/commands/plannotator-inbox.js"), "utf8")).toContain('runPlannotator(["inbox", "--open"]');
     for (const surface of inboxCommandTurns) {
       expect([surface, INBOX_COMMANDS[surface]!.includes("This command starts no new work and resumes none: do anything else the person asked in the same message, otherwise stop there.")]).toEqual([surface, true]);
     }
@@ -308,21 +288,17 @@ describe("Inbox guidance parity across harnesses", () => {
     const send = INBOX_DEFAULT_TOOLS.find((tool) => tool.name === "send_message")!;
     const mcpBody = (send.inputSchema.properties as Record<string, { description?: string }>).body!.description!;
     const toolBody = ((inboxAgentTool(INBOX_DEFAULT_TOOLS)!.inputSchema.properties ?? {}) as Record<string, { description?: string }>).body!.description!;
-    const modBody = ((modAgentTool(INBOX_DEFAULT_TOOLS)!.inputSchema.properties ?? {}) as Record<string, { description?: string }>).body!.description!;
     const surfaces: Record<string, string> = {
       "tool: Claude Code, Pi, OpenCode": toolBody,
-      "tool: the Claude Code mod": modBody,
       "MCP send_message (Codex, Gemini, Cursor, MCP clients)": mcpBody,
       "plannotator inbox --help": SURFACES["plannotator inbox --help"]!,
       "plannotator skill": SURFACES["plannotator skill"]!,
-      // The page as served, so the bullet itself is checked (an import line alone would not count).
-      "llms.txt": buildLlmsInbox(),
     };
     for (const [surface, text] of Object.entries(surfaces)) {
       expect([surface, text.includes(INBOX_CHANGE_RULE)]).toEqual([surface, true]);
     }
     // Right after the pictures rule on every body.
-    for (const body of [toolBody, modBody, mcpBody]) expect(body).toContain(`${INBOX_PICTURES_RULE}\n${INBOX_CHANGE_RULE}`);
+    for (const body of [toolBody, mcpBody]) expect(body).toContain(`${INBOX_PICTURES_RULE}\n${INBOX_CHANGE_RULE}`);
   });
 
   test("the scenario table rule: every body description carries it once, right after the option lines", () => {
@@ -333,7 +309,6 @@ describe("Inbox guidance parity across harnesses", () => {
     const bodies: Record<string, string> = {
       "tool: Claude Code, Pi, OpenCode": bodyOf(inboxAgentTool(INBOX_DEFAULT_TOOLS)),
       "tool: OpenCode 1 (no wake)": bodyOf(inboxAgentTool(INBOX_DEFAULT_TOOLS, { wakes: false })),
-      "tool: the Claude Code mod": bodyOf(modAgentTool(INBOX_DEFAULT_TOOLS)),
       "MCP send_message (Codex, Gemini, Cursor, MCP clients)": bodyOf(send),
     };
     for (const [surface, body] of Object.entries(bodies)) {
@@ -349,7 +324,6 @@ describe("Inbox guidance parity across harnesses", () => {
     const surfaces: Record<string, string> = {
       "tool: Claude Code, Pi, OpenCode": bodyOf(inboxAgentTool(INBOX_DEFAULT_TOOLS)),
       "tool: OpenCode 1 (no wake)": bodyOf(inboxAgentTool(INBOX_DEFAULT_TOOLS, { wakes: false })),
-      "tool: the Claude Code mod": bodyOf(modAgentTool(INBOX_DEFAULT_TOOLS)),
       "MCP send_message (Codex, Gemini, Cursor, MCP clients)": bodyOf(send),
       "plannotator inbox --help": SURFACES["plannotator inbox --help"]!,
     };

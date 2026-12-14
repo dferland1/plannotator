@@ -25,9 +25,7 @@ import {
   inboxAgentTool,
   inboxAgentWords,
 } from "@plannotator/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool } from "../../apps/hook/hooks/mod/inbox-contract";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
-import { inboxAgentWordsOf, resolveInboxReminderEnabled } from "../../apps/hook/hooks/mod/enabled";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 import { INBOX_COMMAND_USAGE } from "../../apps/hook/server/cli";
 import { formatInboxHelp } from "../../apps/hook/server/inbox-help";
 import { createAgentEnvironmentFor } from "./inbox-agents";
@@ -55,21 +53,6 @@ describe("the one resolver", () => {
     expect(configs.map((c) => inboxAgentWords(c as PlannotatorConfig).reviewOnly)).toEqual([false, false, false, false, false, false, true, true]);
   });
 
-  test("the mod reads config.json's text as the shared resolver reads the config", () => {
-    for (const config of [{}, { inboxReviewOnly: true }, { inboxReviewOnly: false }, { inboxReviewOnly: true, inboxCodeReview: false }]) {
-      const mod = inboxAgentWordsOf(JSON.stringify(config));
-      const shared = inboxAgentWords(config);
-      const { reveal: _r, action: _a, ...modData } = mod;
-      const { reveal: _r2, action: _a2, ...sharedData } = shared;
-      expect(modData).toEqual(sharedData);
-      for (const id of ["board", "steps", "routines", "snooze", "priority", "personal_agents", "bro", "code_review", "review_welcome", "tab_icon"]) expect(mod.reveal(id)).toBe(shared.reveal(id));
-      for (const name of ["card", "steps", "send_message", "submit_guide", "routine"]) expect(mod.action(name)).toBe(shared.action(name));
-      expect(modAgentTool(withBoard, { words: mod })).toEqual(inboxAgentTool(withBoard, { words: shared }));
-    }
-    expect(inboxAgentWordsOf(null).reviewOnly).toBe(false);
-    expect(inboxAgentWordsOf("{not json").reviewOnly).toBe(false);
-  });
-
   test("while code review only, no dialog offers a full-Inbox feature; the welcome and the rest still may", () => {
     for (const id of ["board", "routines", "snooze", "priority", "personal_agents", "bro"]) expect([id, ONLY.reveal(id), FULL.reveal(id)]).toEqual([id, false, true]);
     for (const id of ["review_welcome", "tab_icon", "theme_chooser", "star"]) expect([id, ONLY.reveal(id)]).toEqual([id, true]);
@@ -83,7 +66,7 @@ describe("the agent tool's description", () => {
   });
 
   test("code review only: the one sentence in place of the rules that ask for other traffic; the rest as the full Inbox's", () => {
-    for (const build of [inboxAgentTool, modAgentTool]) {
+    for (const build of [inboxAgentTool]) {
       const full = build(tools, { words: FULL })!;
       const only = build(tools, { words: ONLY })!;
       expect(lead(only.description)).toBe(INBOX_TOOL_LEAD.replace(INBOX_AGENT_RULES, `${INBOX_REVIEW_ONLY_RULE} ${INBOX_SUBAGENT_RULE}`));
@@ -112,7 +95,7 @@ describe("the agent tool's description", () => {
   // A Claude Code session that falls back to the bundled list (no Inbox ran here yet, or its list could not be read)
   // while config.json says code review only: send_message must not offer a field the Inbox would refuse.
   test("code review only, from the bundled list: send_message offers no `steps` field, as the Inbox's own list", () => {
-    for (const build of [inboxAgentTool, modAgentTool]) {
+    for (const build of [inboxAgentTool]) {
       const fields = (words: typeof FULL) => Object.keys(build(INBOX_DEFAULT_TOOLS, { words })!.inputSchema.properties as Record<string, unknown>);
       expect(fields(FULL)).toContain("steps");
       expect(fields(ONLY)).not.toContain("steps");
@@ -129,7 +112,7 @@ describe("every host builds its words through the one resolver", () => {
 
   test("each call that builds the agent tool passes this computer's words", () => {
     const files = listed("inboxAgentTool(");
-    expect(files.length).toBeGreaterThan(5);
+    expect(files.length).toBeGreaterThan(2);
     for (const file of files) {
       const lines = readFileSync(join(root, file), "utf8").split("\n");
       for (const line of lines) {
@@ -139,8 +122,8 @@ describe("every host builds its words through the one resolver", () => {
     }
   });
 
-  test("no host reads the setting itself (the mod's copy of the resolver apart)", () => {
-    const readers = listed("inboxReviewOnly").filter((file) => /^apps\/(cline-plugin|dsh-plugin|openclaw-plugin|opencode-plugin|pi-extension|hook\/hooks\/mod)\//.test(file) && file !== "apps/hook/hooks/mod/inbox-contract.ts");
+  test("no host reads the setting itself", () => {
+    const readers = listed("inboxReviewOnly").filter((file) => /^apps\/pi-extension\//.test(file));
     expect(readers).toEqual([]);
   });
 });
@@ -154,8 +137,6 @@ describe("the session-start reminder", () => {
       expect(resolveInboxReminder({ ...only, inboxReminder: true }, {}, host)).toBe(false);
       expect(resolveInboxReminder(full, {}, host)).toBe(true);
     }
-    expect(resolveInboxReminderEnabled(undefined, JSON.stringify({ ...only, inboxReminder: true }))).toBe(false);
-    expect(resolveInboxReminderEnabled(undefined, JSON.stringify(full))).toBe(true);
   });
 });
 

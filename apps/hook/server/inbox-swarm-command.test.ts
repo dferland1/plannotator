@@ -8,8 +8,8 @@ import { expect, test } from "bun:test";
 import { INBOX_AGENT_WRITE_ACTIONS } from "@plannotator/shared/inbox/agent-relay-client";
 import { SWARM_WORDS } from "@plannotator/shared/inbox/swarm";
 import { INBOX_MCP_TOOLS } from "@plannotator/server/inbox-mcp";
-import { INBOX_TOOL_ACTIONS } from "../hooks/mod/inbox-contract";
-import { INBOX_DEFAULT_TOOLS } from "../hooks/mod/inbox-default-tools";
+import { INBOX_TOOL_ACTIONS } from "@plannotator/shared/inbox/connection";
+import { INBOX_DEFAULT_TOOLS } from "../../../tests/helpers/inbox-default-tools";
 import { INBOX_SWARM_HELP_SECTION, INBOX_SWARM_USAGE, SWARM_NOT_YET_WORDS, parseSwarmCommand, runInboxSwarmCommand } from "./inbox-swarm-command";
 
 const CODEX_SESSION = "019a2b3c-1111-7222-8333-444455556666";

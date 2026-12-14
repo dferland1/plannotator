@@ -100,8 +100,6 @@ describe("shipped agent instructions never hardcode the data directory", () => {
     const files = shippedFiles();
     expect(files).toContain("apps/skills/extra/plannotator-compound/SKILL.md");
     expect(files).toContain("apps/skills/core/plannotator/SKILL.md");
-    expect(files).toContain("apps/kiro-cli/skills/plannotator-review/SKILL.md");
-    expect(files).toContain("apps/opencode-plugin/commands/plannotator-review.md");
   });
 
   test("every mention is an allowlisted description of the default", () => {

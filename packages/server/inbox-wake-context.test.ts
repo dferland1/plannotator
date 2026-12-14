@@ -19,7 +19,6 @@ import {
   inboxWakeText,
   parseInboxBridgeCommands,
 } from "@plannotator/shared/inbox/connection";
-import { inboxWakeText as modWakeText } from "../../apps/hook/hooks/mod/inbox-contract";
 import { startInboxServer, type InboxServer } from "./inbox";
 import { codexQueueMessage, INBOX_CODEX_MESSAGE_MAX_BYTES } from "./inbox-codex-wake";
 
@@ -149,7 +148,7 @@ describe("the details line", () => {
     const [command] = await w.poll();
     expect(command!.context!.open_questions).toBe(1);
     expect(command!.context!.still_open_line).toBeUndefined();
-    for (const wake of [inboxWakeText(command!), modWakeText(command!), codexQueueMessage(command!)]) expect(wake).toContain(`\n\nNoted.\n\n${typed}\n\n`);
+    for (const wake of [inboxWakeText(command!), codexQueueMessage(command!)]) expect(wake).toContain(`\n\nNoted.\n\n${typed}\n\n`);
   });
 
   test("typed and written both: the store's goes, the person's stays, with an action result moving the first line", async () => {
@@ -190,7 +189,7 @@ describe("the details line", () => {
     const [plain] = await w.poll();
     expect(codexQueueMessage(plain!).split("\n")[2]).toBe(`[Thread ${sent.thread_id}: 2 messages. Your last message was just now]`);
     expect(inboxWakeText(plain!).split("\n")[2]).toBe(`[Thread ${sent.thread_id}: 2 messages, nothing open. Your last message was just now]`);
-    expect(modWakeText(plain!).split("\n")[2]).toBe(`[Thread ${sent.thread_id}: 2 messages, nothing open. Your last message was just now]`);
+    expect(inboxWakeText(plain!).split("\n")[2]).toBe(`[Thread ${sent.thread_id}: 2 messages, nothing open. Your last message was just now]`);
 
     const asking = await setup();
     const asked = await asking.send(`${QUESTION}\n\n${ACTION}`);
@@ -281,7 +280,7 @@ describe("the Replying to line", () => {
     await w.send("Second update.", { reply_to: first.message_id });
     await w.reply(first.message_id, "That one.");
     const [command] = await w.poll();
-    for (const text of [inboxWakeText(command!), modWakeText(command!), codexQueueMessage(command!)]) {
+    for (const text of [inboxWakeText(command!), codexQueueMessage(command!)]) {
       const own = ownLines(text);
       expect(own).toHaveLength(4);
       expect(own[1]).toStartWith(`[Thread ${first.thread_id}: 3 messages`);
@@ -415,15 +414,7 @@ describe("every host", () => {
     await w.reply(sent.message_id, "Not yet.");
     const [command] = await w.poll();
     const now = Date.now();
-    expect(modWakeText(command!, now)).toBe(inboxWakeText(command!, now));
-    expect(modWakeText(command!, now)).toContain(`[Thread ${sent.thread_id}: `);
-  });
-
-  test("an older Inbox's command through the mod's copy: the thread id, no details, the words as sent", () => {
-    const old = { type: "reply" as const, id: "msg_R", thread_id: "msg_T", subject: null, body: "Yes.\n\nNo question answered yet; it is still open. Don't re-ask it; the person will answer in the Inbox." };
-    const text = modWakeText(old);
-    expect(text.split("\n")[2]).toBe("[Thread msg_T]");
-    expect(text).toContain(old.body);
+    expect(inboxWakeText(command!, now)).toContain(`[Thread ${sent.thread_id}: `);
   });
 
   test("Codex, Qwen and T3 Code: the same lines, the tools as Codex lists them, and the sentence out of the wake and out of the size", async () => {

@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const root = join(import.meta.dir, "..", "..");
-const PUBLISHED = ["apps/pi-extension/package.json", "apps/opencode-plugin/package.json"];
+const PUBLISHED = ["apps/pi-extension/package.json"];
 const DELIBERATE_FLOORS: Record<string, string> = {};
 
 describe("published packages declare no engines floor npm honours", () => {

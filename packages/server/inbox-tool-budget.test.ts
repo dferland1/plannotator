@@ -9,9 +9,8 @@
 import { expect, test } from "bun:test";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { inboxAgentTool, INBOX_TOOL_ACTIONS, INBOX_TOOL_HELP_NOTE, type InboxToolInfo } from "@plannotator/shared/inbox/connection";
-import { inboxAgentTool as modAgentTool, INBOX_TOOL_ACTIONS as MOD_TOOL_ACTIONS } from "../../apps/hook/hooks/mod/inbox-contract";
 import { INBOX_MCP_TOOLS } from "./inbox-mcp";
-import { INBOX_DEFAULT_TOOLS } from "../../apps/hook/hooks/mod/inbox-default-tools";
+import { INBOX_DEFAULT_TOOLS } from "../../tests/helpers/inbox-default-tools";
 import { registerInboxCardTool } from "./inbox-mcp-cards";
 import { registerInboxScheduledTool } from "./inbox-mcp-scheduled";
 
@@ -39,7 +38,7 @@ test("with the Board, the Checklist and Routines on, the agent tool's descriptio
   const served = await servedWithEverythingOn();
   expect(served.map((tool) => tool.name)).toEqual(expect.arrayContaining(["card", "steps", "routine"]));
   expect(served.filter((tool) => tool.name === "steps")).toHaveLength(1);
-  for (const build of [inboxAgentTool, modAgentTool]) {
+  for (const build of [inboxAgentTool]) {
     const tool = build(served)!;
     expect(tool.description.length).toBeLessThan(2_048);
     expect(tool.description.endsWith(INBOX_TOOL_HELP_NOTE)).toBe(true);
@@ -51,11 +50,11 @@ test("with the Board, the Checklist and Routines on, the agent tool's descriptio
 });
 
 test("the agent tool has no capability action: not in the contract's actions, the bundled list or the Inbox's tools", () => {
-  for (const actions of [INBOX_TOOL_ACTIONS, MOD_TOOL_ACTIONS, INBOX_MCP_TOOLS, INBOX_DEFAULT_TOOLS.map((tool) => tool.name)]) expect(actions).not.toContain("capability");
+  for (const actions of [INBOX_TOOL_ACTIONS, INBOX_MCP_TOOLS, INBOX_DEFAULT_TOOLS.map((tool) => tool.name)]) expect(actions).not.toContain("capability");
 });
 
 // The canvas is `plannotator inbox canvas`, taught by its --help and the line a canvas reply carries (the owner,
 // 2026-11-24: no new action and no new description on the agent tool).
 test("the agent tool has no canvas action: not in the contract's actions, the bundled list or the Inbox's tools", () => {
-  for (const actions of [INBOX_TOOL_ACTIONS, MOD_TOOL_ACTIONS, INBOX_MCP_TOOLS, INBOX_DEFAULT_TOOLS.map((tool) => tool.name)]) expect(actions as readonly string[]).not.toContain("canvas");
+  for (const actions of [INBOX_TOOL_ACTIONS, INBOX_MCP_TOOLS, INBOX_DEFAULT_TOOLS.map((tool) => tool.name)]) expect(actions as readonly string[]).not.toContain("canvas");
 });

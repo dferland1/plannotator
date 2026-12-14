@@ -871,21 +871,3 @@ describe.skipIf(process.platform === "win32")("a relative TMPDIR", () => {
     expect(r.ok && isAbsolute(r.dir)).toBe(true);
   });
 });
-
-// ─────────────── The release's asset names ───────────────
-//
-// Every binary from the first safe-updates release on asks for
-// `<tag>/<name>.sha256` for each name candidateAssets returns, and an update
-// fails (75) without its own. A shipped binary can't be changed, so the
-// release workflow must keep publishing exactly these names.
-
-test("release.yml publishes a .sha256 for every name update-prepare asks for", () => {
-  const workflow = readFileSync(resolve(import.meta.dir, "../../.github/workflows/release.yml"), "utf-8");
-  for (const name of [...candidateAssets("darwin"), ...candidateAssets("linux")]) {
-    expect(workflow).toContain(`--outfile ${name}\n`);
-    expect(workflow).toContain(`sha256sum ${name} > ${name}.sha256\n`);
-  }
-  // Uploaded with the binaries, and every artifact goes into the release.
-  expect(workflow).toMatch(/name: binaries\n\s+path: \|\n\s+plannotator-\*\n/);
-  expect(workflow).toContain("files: artifacts/*\n");
-});
